@@ -14,7 +14,8 @@ export const AuthProvider = ({ children }) => {
 
   const fetchMe = useCallback(async () => {
     const token = typeof window !== "undefined" ? localStorage.getItem("ngi_token") : null;
-    if (!token) {
+    const isAdminPath = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+    if (!token && !isAdminPath) {
       setUser(null);
       setLoading(false);
       return;

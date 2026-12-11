@@ -52,13 +52,13 @@ const STEPS = [
 
 export default function ProcessPage() {
   return (
-    <div data-testid="process-page" className="pt-20 md:pt-24">
+    <div data-testid="process-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta
         title="Our Process"
         description="Six unhurried architectural stages from initial discovery and material selection to site execution and final styling."
       />
 
-      <section className="ngi-page-hero border-b border-[#D7C7AE] bg-[#FFFFFF]">
+      <section className="ngi-page-hero border-b border-[#8C713B]/25 bg-[#FCFBF8]">
         <FadeIn>
           <div className="ngi-overline mb-6">
             <ArchitecturalRule immediate />Process
@@ -104,7 +104,7 @@ export default function ProcessPage() {
           {STEPS.map((s, i) => (
             <div key={s.n} className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-center">
               <div className={`md:col-span-6 ${i % 2 === 1 ? "md:order-2" : ""}`}>
-                <ArchitecturalMask className="aspect-[4/5] border border-[#D7C7AE] rounded-[2px] bg-[#EFE6D6]">
+                <ArchitecturalMask className="aspect-[4/5] bg-[#EFE6D6] overflow-hidden">
                   <div className="ngi-image-zoom w-full h-full">
                     <img
                       src={optimizeImageUrl(s.img, 1200, 80)}
@@ -117,9 +117,9 @@ export default function ProcessPage() {
                 </ArchitecturalMask>
               </div>
               <FadeIn delay={0.08} className={`md:col-span-5 ${i % 2 === 1 ? "md:col-start-1" : "md:col-start-8"}`}>
-                <div className="flex items-center justify-between border-b border-[#D7C7AE] pb-4 mb-6">
-                  <span className="ngi-page-label text-[#9A7438]">{s.duration}</span>
-                  <span className="font-serif text-5xl md:text-6xl text-[#7A5415] font-light leading-none">
+                <div className="flex items-center justify-between border-b border-[#8C713B]/30 pb-4 mb-6">
+                  <span className="ngi-page-label text-[#735929]">{s.duration}</span>
+                  <span className="font-serif text-5xl md:text-6xl text-[#735929] font-light leading-none">
                     {s.n}
                   </span>
                 </div>
@@ -131,17 +131,17 @@ export default function ProcessPage() {
         </div>
       </section>
 
-      <section className="ngi-container pb-24 md:pb-32">
-        <FadeIn className="bg-[#EFE6D6] border border-[#D7C7AE] text-[#241E18] p-10 md:p-16 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-8">
+      <section className="bg-[#10100F] text-[#E8E2D5] border-t border-[#8C713B]/30">
+        <FadeIn className="ngi-container py-20 md:py-24 flex flex-col md:flex-row md:items-center justify-between gap-8">
           <div>
-            <div className="ngi-overline mb-3">
+            <div className="ngi-overline mb-3 text-[#E4C991]">
               <ArchitecturalRule />Start Your Brief
             </div>
-            <h2 className="font-serif text-3xl md:text-5xl font-light text-[#241E18] max-w-xl">
+            <h2 className="font-serif text-3xl md:text-5xl font-light text-[#FCFBF8] max-w-xl">
               Ready to walk through your project?
             </h2>
           </div>
-          <Link to="/consultation" className="magnetic ngi-button-primary gap-3 shrink-0">
+          <Link to="/consultation" className="magnetic ngi-button-accent gap-3 shrink-0">
             <span>Book a Consultation</span>
             <ArrowUpRight size={15} />
           </Link>

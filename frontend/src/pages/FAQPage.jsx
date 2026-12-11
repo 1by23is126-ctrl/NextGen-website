@@ -72,13 +72,13 @@ export default function FAQPage() {
   );
 
   return (
-    <div data-testid="faq-page" className="pt-20 md:pt-24">
+    <div data-testid="faq-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta
         title="Frequently Asked Questions"
         description="Answers about NextGen Interiors fees, project timelines, minimum project size, pan-India travel, and five-year aftercare."
       />
 
-      <section className="ngi-page-hero border-b border-[#D7C7AE] bg-[#FFFFFF]">
+      <section className="ngi-page-hero border-b border-[#8C713B]/25 bg-[#FCFBF8]">
         <FadeIn>
           <div className="ngi-overline mb-6">
             <ArchitecturalRule immediate />Frequently Asked
@@ -108,10 +108,10 @@ export default function FAQPage() {
                       setOpen(0);
                     }}
                     aria-pressed={active}
-                    className={`text-left text-sm py-1.5 px-3 md:px-0 transition-colors rounded-[2px] ${
+                    className={`text-left text-sm min-h-[44px] inline-flex items-center px-3 md:px-0 transition-colors ${
                       active
-                        ? "font-semibold text-[#7A5415] bg-[#EFE6D6] md:bg-transparent"
-                        : "text-[#5E4F3D] hover:text-[#241E18]"
+                        ? "font-semibold text-[#735929] bg-[#EFE6D6] md:bg-transparent"
+                        : "text-[#5E4F3D] hover:text-[#10100F]"
                     }`}
                   >
                     {active ? "— " : ""}
@@ -137,13 +137,13 @@ export default function FAQPage() {
                   className="w-full text-left py-7 flex items-start justify-between gap-6"
                 >
                   <div className="flex-1">
-                    <div className="ngi-page-label mb-2 text-[#9A7438]">{f.cat}</div>
-                    <h2 className="font-serif text-xl md:text-2xl font-light text-[#241E18]">{f.q}</h2>
+                    <div className="ngi-page-label mb-2 text-[#735929]">{f.cat}</div>
+                    <h2 className="font-serif text-xl md:text-2xl font-light text-[#10100F]">{f.q}</h2>
                   </div>
                   {isOpen ? (
-                    <Minus size={18} className="text-[#7A5415] mt-1 shrink-0" />
+                    <Minus size={18} className="text-[#735929] mt-1 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Plus size={18} className="text-[#9A7438] mt-1 shrink-0" />
+                    <Plus size={18} className="text-[#735929] mt-1 shrink-0" aria-hidden="true" />
                   )}
                 </button>
                 <div
@@ -164,13 +164,13 @@ export default function FAQPage() {
         </div>
       </section>
 
-      <section className="ngi-container pb-24 md:pb-32">
-        <div className="bg-[#EFE6D6] border border-[#D7C7AE] text-[#241E18] p-10 md:p-16 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-8">
+      <section className="bg-[#E8E2D5]/75 border-t border-[#8C713B]/25">
+        <div className="ngi-container py-16 md:py-24 flex flex-col md:flex-row md:items-center justify-between gap-8">
           <div>
-            <div className="ngi-overline mb-3">
+            <div className="ngi-overline mb-3 text-[#735929]">
               <ArchitecturalRule />Still Curious?
             </div>
-            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#241E18] max-w-xl">
+            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#10100F] max-w-xl">
               A question we haven’t answered?
             </h2>
           </div>

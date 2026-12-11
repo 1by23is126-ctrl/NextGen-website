@@ -26,7 +26,7 @@ export const FadeIn = React.memo(function FadeIn({
     <motion.div
       initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once, amount: 0.14, margin: `${SCROLL_MARGINS.LATE}px` }}
+      viewport={{ once, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` }}
       transition={{
         duration: prefersReducedMotion ? 0.01 : DURATIONS.MEDIUM / 1000,
         ease: EASING.ARCHITECTURAL,
@@ -110,7 +110,7 @@ export const ArchitecturalMask = React.memo(function ArchitecturalMask({
         ? { animate: { clipPath: "inset(0% 0% 0% 0%)", opacity: 1 } }
         : {
             whileInView: { clipPath: "inset(0% 0% 0% 0%)", opacity: 1 },
-            viewport: { once: true, amount: 0.14, margin: `${SCROLL_MARGINS.LATE}px` },
+            viewport: { once: true, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` },
           })}
       transition={{
         duration: DURATIONS.SLOW / 1000,
@@ -125,7 +125,7 @@ export const ArchitecturalMask = React.memo(function ArchitecturalMask({
           ? { animate: { scale: 1 } }
           : {
               whileInView: { scale: 1 },
-              viewport: { once: true, amount: 0.14, margin: `${SCROLL_MARGINS.LATE}px` },
+              viewport: { once: true, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` },
             })}
         transition={{
           duration: (DURATIONS.SLOW + 250) / 1000,
@@ -269,47 +269,6 @@ export const CursorTiltFrame = React.memo(function CursorTiltFrame({
     >
       {children}
     </motion.div>
-  );
-});
-
-/**
- * Animated geometric NextGen Interiors architectural drafting mark.
- */
-export const BrandMark = React.memo(function BrandMark({ size = 18, animated = false }) {
-  const prefersReducedMotion = useReducedMotion();
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0 overflow-visible"
-    >
-      <motion.rect
-        x="2"
-        y="2"
-        width="20"
-        height="20"
-        stroke="#C8A46A"
-        strokeWidth="1.35"
-        initial={animated && !prefersReducedMotion ? { pathLength: 0, opacity: 0 } : { pathLength: 1, opacity: 0.85 }}
-        animate={{ pathLength: 1, opacity: 0.85 }}
-        transition={{ duration: 0.7, ease: EASING.ARCHITECTURAL }}
-      />
-      <motion.rect
-        x="8.5"
-        y="8.5"
-        width="7"
-        height="7"
-        fill="#7A5415"
-        initial={animated && !prefersReducedMotion ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.45, delay: animated ? 0.25 : 0, ease: EASING.ARCHITECTURAL }}
-        style={{ transformOrigin: "12px 12px" }}
-      />
-    </svg>
   );
 });
 

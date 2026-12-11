@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { api } from "@/lib/api";
 import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_BLOG_POSTS } from "@/data/catalog";
@@ -12,6 +12,7 @@ import PageMeta from "@/components/site/PageMeta";
 export default function BlogPage() {
   const [allPosts, setAllPosts] = useState(FALLBACK_BLOG_POSTS);
   const [category, setCategory] = useState("all");
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     let active = true;
@@ -39,13 +40,13 @@ export default function BlogPage() {
   );
 
   return (
-    <div data-testid="blog-page" className="pt-20 md:pt-24">
+    <div data-testid="blog-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta
         title="Journal"
         description="Field notes, material diaries, lighting essays, and studio reflections from NextGen Interiors."
       />
 
-      <section className="ngi-page-hero border-b border-[#D7C7AE] bg-[#FFFFFF]">
+      <section className="ngi-page-hero border-b border-[#8C713B]/25 bg-[#FCFBF8]">
         <FadeIn>
           <div className="ngi-overline mb-6">
             <ArchitecturalRule immediate />Journal
@@ -72,14 +73,14 @@ export default function BlogPage() {
                 onClick={() => setCategory(c)}
                 aria-pressed={active}
                 data-testid={`blog-filter-${c}`}
-                className={`inline-flex items-center gap-2 rounded-[2px] px-4 py-2.5 text-[11px] font-semibold tracking-[0.18em] uppercase transition-all duration-300 border ${
+                className={`inline-flex items-center gap-2 min-h-[44px] px-4 text-[11px] font-semibold tracking-[0.18em] uppercase transition-all duration-300 border ${
                   active
                     ? "bg-[#7A5415] text-white border-[#7A5415]"
-                    : "bg-[#FFFFFF] text-[#241E18] border-[#D7C7AE] hover:border-[#7A5415]"
+                    : "bg-[#FCFBF8] text-[#10100F] border-[#8C713B]/35 hover:border-[#735929]"
                 }`}
               >
                 <span>{c === "all" ? "All Essays" : c}</span>
-                <span className={`text-[10px] ${active ? "text-[#E4C991]" : "text-[#7A6A56]"}`}>
+                <span className={`text-[10px] ${active ? "text-[#E4C991]" : "text-[#5E4F3D]"}`}>
                   ({count})
                 </span>
               </button>
@@ -91,16 +92,16 @@ export default function BlogPage() {
           <AnimatePresence mode="popLayout">
             {visiblePosts.map((p, i) => (
               <motion.article
-                layout
+                layout={!prefersReducedMotion}
                 key={p.id || p.slug}
-                initial={{ opacity: 0, y: 14 }}
+                initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.2 } }}
-                transition={{ duration: 0.45, delay: (i % 4) * 0.05, ease: EASING.ARCHITECTURAL }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, transition: { duration: 0.2 } }}
+                transition={{ duration: prefersReducedMotion ? 0.01 : 0.45, delay: prefersReducedMotion ? 0 : (i % 4) * 0.05, ease: EASING.ARCHITECTURAL }}
                 className={i % 2 === 1 ? "md:mt-16" : ""}
               >
                 <Link to={`/journal/${p.slug}`} className="group block" data-testid={`blog-card-${p.slug}`}>
-                  <ArchitecturalMask delay={(i % 2) * 0.08} className="aspect-[5/4] bg-[#EFE6D6] border border-[#D7C7AE] rounded-[2px] mb-5">
+                  <ArchitecturalMask delay={(i % 2) * 0.08} className="aspect-[5/4] bg-[#EFE6D6] overflow-hidden mb-5">
                     <div className="ngi-image-zoom w-full h-full">
                       <img
                         src={optimizeImageUrl(p.cover_image, 1000, 80)}

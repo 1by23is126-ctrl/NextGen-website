@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, Inbox, BookOpen, Menu, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import BrandLogo from "@/components/site/BrandLogo";
 import PageMeta from "@/components/site/PageMeta";
 
 export default function AdminLayout() {
@@ -37,12 +38,9 @@ export default function AdminLayout() {
       <PageMeta title="Studio Control" />
 
       {/* Mobile Header */}
-      <header className="md:hidden bg-[#EFE6D6] text-[#241E18] px-5 py-4 flex items-center justify-between border-b border-[#D7C7AE]">
-        <Link to="/" className="flex items-center gap-3">
-          <span className="block w-2 h-2 bg-[#7A5415]" />
-          <span className="font-serif text-lg">
-            NextGen <span className="italic text-[#7A5415]">Interiors</span>
-          </span>
+      <header className="md:hidden bg-[#EFE6D6] text-[#241E18] px-5 py-3.5 flex items-center justify-between border-b border-[#D7C7AE]">
+        <Link to="/" aria-label="NextGen Interiors — Home" className="inline-flex items-center shrink-0">
+          <BrandLogo variant="nav" tone="light" className="h-11 w-auto" />
         </Link>
         <button
           type="button"
@@ -60,11 +58,8 @@ export default function AdminLayout() {
         } md:flex w-full md:w-64 shrink-0 bg-[#EFE6D6] text-[#241E18] flex-col border-b md:border-b-0 md:border-r border-[#D7C7AE]`}
       >
         <div className="hidden md:block p-6 border-b border-[#D7C7AE]">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="block w-2 h-2 bg-[#7A5415]" />
-            <span className="font-serif text-lg">
-              NextGen <span className="italic text-[#7A5415]">Interiors</span>
-            </span>
+          <Link to="/" aria-label="NextGen Interiors — Home" className="inline-flex items-center shrink-0">
+            <BrandLogo variant="nav" tone="light" className="h-12 w-auto" />
           </Link>
           <div className="text-[10px] font-semibold tracking-[0.22em] uppercase text-[#9A7438] mt-3">
             Studio Control

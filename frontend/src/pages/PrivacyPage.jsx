@@ -4,7 +4,7 @@ import { BUSINESS } from "@/data/business";
 
 export default function PrivacyPage() {
   return (
-    <div data-testid="privacy-page" className="pt-20 md:pt-24">
+    <div data-testid="privacy-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta
         title="Privacy Policy"
         description="How NextGen Interiors LLP collects, uses, and protects your enquiry and project data."

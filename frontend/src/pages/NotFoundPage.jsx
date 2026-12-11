@@ -4,7 +4,7 @@ import PageMeta from "@/components/site/PageMeta";
 
 export default function NotFoundPage() {
   return (
-    <div data-testid="not-found-page" className="pt-24 min-h-[82vh] flex items-center">
+    <div data-testid="not-found-page" className="ngi-page-shell bg-[#FCFBF8] min-h-[82vh] flex items-center">
       <PageMeta
         title="Page Not Found"
         description="The requested page could not be found on NextGen Interiors."

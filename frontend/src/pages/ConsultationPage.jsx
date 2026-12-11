@@ -46,6 +46,28 @@ const INITIAL_DATA = {
   message: "",
 };
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateContactStep(values) {
+  const errors = {};
+  if (values.name.trim().length < 2) {
+    errors.name = "Please enter your full name.";
+  }
+  const digits = values.phone.replace(/[^0-9]/g, "");
+  if (!values.phone.trim()) {
+    errors.phone = "Please enter a contact phone number.";
+  } else if (digits.length < 7) {
+    errors.phone = "Please enter a valid phone number.";
+  }
+  const email = values.email.trim();
+  if (!email) {
+    errors.email = "Please enter your email address.";
+  } else if (!EMAIL_RE.test(email)) {
+    errors.email = "Please enter a valid email address (e.g. name@domain.com).";
+  }
+  return errors;
+}
+
 export default function ConsultationPage() {
   const [searchParams] = useSearchParams();
   const serviceParam = searchParams.get("service") || "";
@@ -54,6 +76,8 @@ export default function ConsultationPage() {
     ...INITIAL_DATA,
     message: serviceParam ? `Interested in ${serviceParam}.` : "",
   }));
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const advanceTimer = useRef(null);
@@ -91,6 +115,17 @@ export default function ConsultationPage() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setSubmitError("");
+    const errors = validateContactStep(data);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      toast.error("Please review the highlighted fields.");
+      const firstKey = Object.keys(errors)[0];
+      const firstEl = document.getElementById(`consult-${firstKey}`);
+      if (firstEl) firstEl.focus();
+      return;
+    }
+
     const payload = {
       ...data,
       name: data.name.trim(),
@@ -99,19 +134,32 @@ export default function ConsultationPage() {
       message: data.message.trim(),
       source: "consultation",
     };
-    if (!payload.name || !payload.email || !payload.phone) {
-      toast.error("Please fill in your name, phone, and email.");
-      return;
-    }
+
     setLoading(true);
     try {
       await api.post("/leads", payload);
       setDone(true);
+      setFieldErrors({});
       toast.success("Booked. We will be in touch within a working day.");
     } catch (err) {
-      toast.error(formatApiError(err.response?.data?.detail) || "Could not submit. Please try again.");
+      const msg = formatApiError(err.response?.data?.detail) || "Could not submit right now. Please try again or reach us via phone or WhatsApp.";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const updateField = (field) => (e) => {
+    if (submitError) setSubmitError("");
+    const val = e.target.value;
+    setData((prev) => ({ ...prev, [field]: val }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
     }
   };
 
@@ -162,10 +210,10 @@ export default function ConsultationPage() {
                 href={whatsappUrl(whatsappBrief)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 text-sm font-medium text-[#241E18] ngi-link-underline hover:text-[#7A5415]"
+                className="inline-flex items-center gap-2.5 min-h-[44px] text-sm font-medium text-[#241E18] hover:text-[#735929] transition-colors"
               >
-                <MessageCircle size={15} className="text-[#7A5415]" />
-                <span>Share this brief on WhatsApp &rarr;</span>
+                <MessageCircle size={15} className="text-[#735929] shrink-0" aria-hidden="true" />
+                <span className="ngi-link-underline">Share this brief on WhatsApp &rarr;</span>
               </a>
             </div>
           </aside>
@@ -179,7 +227,14 @@ export default function ConsultationPage() {
                   </span>
                   <span>{Math.round(progress)}%</span>
                 </div>
-                <div className="h-[2px] bg-[#EFE6D6] relative overflow-hidden">
+                <div
+                  role="progressbar"
+                  aria-label="Consultation brief progress"
+                  aria-valuemin={1}
+                  aria-valuemax={totalSteps}
+                  aria-valuenow={Math.min(step + 1, totalSteps)}
+                  className="h-[2px] bg-[#EFE6D6] relative overflow-hidden"
+                >
                   <motion.div
                     className="absolute left-0 top-0 h-full w-full bg-[#7A5415] origin-left"
                     initial={{ scaleX: 0 }}
@@ -231,7 +286,7 @@ export default function ConsultationPage() {
                       <button
                         type="button"
                         onClick={() => setStep((s) => s - 1)}
-                        className="ngi-page-label hover:text-[#7A5415]"
+                        className="ngi-page-label min-h-[44px] inline-flex items-center hover:text-[#735929]"
                       >
                         &larr; Previous
                       </button>
@@ -242,7 +297,7 @@ export default function ConsultationPage() {
                       <button
                         type="button"
                         onClick={() => setStep((s) => Math.min(STEPS.length, s + 1))}
-                        className="ngi-page-label text-[#7A5415] hover:text-[#241E18]"
+                        className="ngi-page-label min-h-[44px] inline-flex items-center text-[#735929] hover:text-[#241E18]"
                       >
                         Continue &rarr;
                       </button>
@@ -259,11 +314,22 @@ export default function ConsultationPage() {
                   exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
                   transition={{ duration: 0.3 }}
                   onSubmit={submit}
+                  noValidate
                   className="flex-1"
                   data-testid="consult-final-form"
                 >
-                  <div className="ngi-page-label text-[#7A5415]">Last step · Tell us who to call</div>
+                  <div className="ngi-page-label text-[#735929]">Last step · Tell us who to call</div>
                   <h2 className="ngi-section-heading mt-3 mb-6">Your details.</h2>
+
+                  {submitError && (
+                    <div
+                      role="alert"
+                      data-testid="consult-error-banner"
+                      className="mb-6 border-l-2 border-[#991B1B] bg-[#FEF2F2] px-4 py-3 text-sm text-[#7F1D1D]"
+                    >
+                      {submitError}
+                    </div>
+                  )}
 
                   {summaryItems.length > 0 && (
                     <div className="mb-8 flex flex-wrap gap-2">
@@ -273,7 +339,7 @@ export default function ConsultationPage() {
                           type="button"
                           onClick={() => setStep(item.idx)}
                           title="Click to edit selection"
-                          className="text-[10px] font-semibold tracking-[0.16em] uppercase border border-[#D7C7AE] bg-[#EFE6D6]/70 px-3 py-1.5 rounded-[2px] text-[#241E18] hover:border-[#7A5415]"
+                          className="text-[10px] font-semibold tracking-[0.16em] uppercase border border-[#D7C7AE] bg-[#EFE6D6]/70 px-3.5 min-h-[38px] inline-flex items-center rounded-[2px] text-[#241E18] hover:border-[#735929]"
                         >
                           {item.value}
                         </button>
@@ -292,10 +358,17 @@ export default function ConsultationPage() {
                         type="text"
                         autoComplete="name"
                         value={data.name}
-                        onChange={(e) => setData({ ...data, name: e.target.value })}
+                        onChange={updateField("name")}
+                        aria-invalid={Boolean(fieldErrors.name)}
+                        aria-describedby={fieldErrors.name ? "consult-name-error" : undefined}
                         data-testid="consult-name"
-                        className="ngi-input"
+                        className={`ngi-input ${fieldErrors.name ? "border-[#991B1B]" : ""}`}
                       />
+                      {fieldErrors.name && (
+                        <p id="consult-name-error" role="alert" className="mt-2 text-xs text-[#991B1B]">
+                          {fieldErrors.name}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label htmlFor="consult-phone" className="ngi-page-label block mb-2">
@@ -307,10 +380,17 @@ export default function ConsultationPage() {
                         type="tel"
                         autoComplete="tel"
                         value={data.phone}
-                        onChange={(e) => setData({ ...data, phone: e.target.value })}
+                        onChange={updateField("phone")}
+                        aria-invalid={Boolean(fieldErrors.phone)}
+                        aria-describedby={fieldErrors.phone ? "consult-phone-error" : undefined}
                         data-testid="consult-phone"
-                        className="ngi-input"
+                        className={`ngi-input ${fieldErrors.phone ? "border-[#991B1B]" : ""}`}
                       />
+                      {fieldErrors.phone && (
+                        <p id="consult-phone-error" role="alert" className="mt-2 text-xs text-[#991B1B]">
+                          {fieldErrors.phone}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="mt-8">
@@ -323,10 +403,17 @@ export default function ConsultationPage() {
                       type="email"
                       autoComplete="email"
                       value={data.email}
-                      onChange={(e) => setData({ ...data, email: e.target.value })}
+                      onChange={updateField("email")}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? "consult-email-error" : undefined}
                       data-testid="consult-email"
-                      className="ngi-input"
+                      className={`ngi-input ${fieldErrors.email ? "border-[#991B1B]" : ""}`}
                     />
+                    {fieldErrors.email && (
+                      <p id="consult-email-error" role="alert" className="mt-2 text-xs text-[#991B1B]">
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
                   <div className="mt-8">
                     <label htmlFor="consult-message" className="ngi-page-label block mb-2">
@@ -337,7 +424,7 @@ export default function ConsultationPage() {
                       rows={3}
                       placeholder="Approximate area, floor plan status, or preferred meeting time…"
                       value={data.message}
-                      onChange={(e) => setData({ ...data, message: e.target.value })}
+                      onChange={updateField("message")}
                       data-testid="consult-message"
                       className="ngi-textarea"
                     />
@@ -346,7 +433,7 @@ export default function ConsultationPage() {
                     <button
                       type="button"
                       onClick={() => setStep((s) => s - 1)}
-                      className="ngi-page-label text-[#5E4F3D] hover:text-[#7A5415]"
+                      className="ngi-page-label min-h-[44px] inline-flex items-center text-[#5E4F3D] hover:text-[#735929]"
                     >
                       &larr; Previous
                     </button>

@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
+import BrandLogo from "@/components/site/BrandLogo";
 import PageMeta from "@/components/site/PageMeta";
 import { optimizeImageUrl } from "@/lib/utils";
 
@@ -44,11 +45,8 @@ export default function AdminLoginPage() {
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
         <div className="relative z-10 p-12 lg:p-16 flex flex-col justify-between w-full">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="block w-2 h-2 bg-[#7A5415]" />
-            <span className="font-serif text-xl text-[#241E18]">
-              NextGen <span className="italic text-[#7A5415]">Interiors</span>
-            </span>
+          <Link to="/" aria-label="NextGen Interiors — Home" className="inline-flex items-center shrink-0">
+            <BrandLogo variant="nav" tone="light" className="h-14 w-auto" />
           </Link>
           <div>
             <div className="ngi-overline text-[#9A7438] mb-4">

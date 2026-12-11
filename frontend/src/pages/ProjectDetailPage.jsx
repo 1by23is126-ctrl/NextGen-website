@@ -1,57 +1,203 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useLocation } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowUpRight, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
+import { getProjectPhotographs } from "@/data/workMedia";
 import { EASING } from "@/lib/animationConfig";
-import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
 
-function getGalleryPlateLayout(index, total) {
-  if (total === 1) {
-    return {
-      colClass: "md:col-span-10 md:col-start-2",
-      aspectClass: "aspect-[16/10]",
-      width: 1600,
-    };
-  }
-  if (total === 2) {
-    return index === 0
-      ? {
-          colClass: "md:col-span-7 md:col-start-1",
-          aspectClass: "aspect-[16/10]",
-          width: 1400,
-        }
-      : {
-          colClass: "md:col-span-4 md:col-start-9 md:mt-20 lg:mt-28",
-          aspectClass: "aspect-[4/5]",
-          width: 1100,
-        };
-  }
+/**
+ * Scroll-scrubbed expanding edge-to-edge architectural photograph.
+ */
+function ExpandingGalleryPlate({ photo }) {
+  const ref = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
 
-  const slot = index % 3;
-  if (slot === 0) {
-    return {
-      colClass: "md:col-span-5 md:col-start-1",
-      aspectClass: "aspect-[4/5]",
-      width: 1200,
-    };
-  }
-  if (slot === 1) {
-    return {
-      colClass: "md:col-span-6 md:col-start-7 md:mt-20 lg:mt-28",
-      aspectClass: "aspect-[16/10]",
-      width: 1300,
-    };
-  }
-  return {
-    colClass: "md:col-span-10 md:col-start-2",
-    aspectClass: "aspect-[16/9]",
-    width: 1600,
-  };
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "center center"],
+  });
+
+  const clipPath = useTransform(
+    scrollYProgress,
+    [0.05, 0.92],
+    prefersReducedMotion
+      ? ["inset(0% 0% 0% 0%)", "inset(0% 0% 0% 0%)"]
+      : ["inset(0% 10% 0% 10%)", "inset(0% 0% 0% 0%)"],
+  );
+  const scale = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [1, 1] : [1.07, 1],
+  );
+
+  return (
+    <section ref={ref} className="w-full py-10 sm:py-16 md:py-24">
+      <motion.div
+        style={{ clipPath }}
+        className="w-full overflow-hidden bg-[#DDD5C6] will-change-[clip-path]"
+      >
+        <motion.div
+          style={{ scale }}
+          className="aspect-[4/3] sm:aspect-[16/10] md:aspect-[18/9] w-full will-change-transform"
+        >
+          <img
+            src={optimizeImageUrl(photo.src, 2000, 86)}
+            alt={photo.alt}
+            className="w-full h-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        </motion.div>
+      </motion.div>
+    </section>
+  );
 }
+
+/**
+ * Asymmetric portrait architectural frame surrounded by warm ivory whitespace.
+ */
+function AsymmetricPortraitPlate({ photo }) {
+  const ref = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+
+  const y = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [20, -20],
+  );
+
+  return (
+    <section ref={ref} className="ngi-container py-10 sm:py-16 md:py-24">
+      <div className="grid grid-cols-1 md:grid-cols-12">
+        <motion.div
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.06 }}
+          transition={{ duration: 0.9, ease: EASING.ARCHITECTURAL }}
+          className="md:col-span-6 md:col-start-2"
+        >
+          <div className="aspect-[4/5] w-full overflow-hidden bg-[#DDD5C6]">
+            <motion.div
+              style={{ y, scale: 1.07 }}
+              className="w-full h-full will-change-transform"
+            >
+              <img
+                src={optimizeImageUrl(photo.src, 1400, 86)}
+                alt={photo.alt}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Asymmetric offset landscape architectural photograph.
+ */
+function AsymmetricLandscapePlate({ photo }) {
+  const ref = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+
+  const y = useTransform(
+    scrollYProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [-18, 18],
+  );
+
+  return (
+    <section ref={ref} className="ngi-container py-10 sm:py-16 md:py-24">
+      <div className="grid grid-cols-1 md:grid-cols-12">
+        <motion.div
+          initial={
+            prefersReducedMotion
+              ? { opacity: 1 }
+              : { opacity: 0.35, clipPath: "inset(8% 0% 0% 0%)" }
+          }
+          whileInView={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+          viewport={{ once: true, amount: 0.06 }}
+          transition={{ duration: 1.0, ease: EASING.ARCHITECTURAL }}
+          className="md:col-span-8 md:col-start-5"
+        >
+          <div className="aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#DDD5C6]">
+            <motion.div
+              style={{ y, scale: 1.07 }}
+              className="w-full h-full will-change-transform"
+            >
+              <img
+                src={optimizeImageUrl(photo.src, 1600, 86)}
+                alt={photo.alt}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Full-viewport stillness plate for uninterrupted visual immersion.
+ */
+function FullViewportPlate({ photo }) {
+  const ref = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+
+  const scale = useTransform(
+    scrollYProgress,
+    [0, 0.5, 1],
+    prefersReducedMotion ? [1, 1, 1] : [1.06, 1, 1.03],
+  );
+
+  return (
+    <section ref={ref} className="w-full py-10 sm:py-16 md:py-24">
+      <div className="h-[68svh] sm:h-[82svh] md:h-[94svh] w-full overflow-hidden bg-[#DDD5C6]">
+        <motion.div style={{ scale }} className="w-full h-full will-change-transform">
+          <img
+            src={optimizeImageUrl(photo.src, 2000, 86)}
+            alt={photo.alt}
+            className="w-full h-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+const SEQUENCE_COMPOSITIONS = [
+  ExpandingGalleryPlate,
+  AsymmetricPortraitPlate,
+  AsymmetricLandscapePlate,
+  FullViewportPlate,
+];
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -63,15 +209,40 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState(fallbackMatch);
   const [all, setAll] = useState(FALLBACK_PROJECTS);
   const [status, setStatus] = useState(fallbackMatch ? "ready" : "loading");
-  const [lightboxIdx, setLightboxIdx] = useState(null);
 
-  const heroRef = useRef(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const heroScale = useTransform(scrollYProgress, [0, 1], prefersReducedMotion ? [1, 1] : [1, 1.08]);
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0.25]);
+  const openerRef = useRef(null);
+  const { scrollYProgress: openerProgress } = useScroll({
+    target: openerRef,
+    offset: ["start start", "end start"],
+  });
+  const openerScale = useTransform(
+    openerProgress,
+    [0, 1],
+    prefersReducedMotion ? [1, 1] : [1, 1.06],
+  );
+  const openerY = useTransform(
+    openerProgress,
+    [0, 1],
+    prefersReducedMotion ? [0, 0] : [0, 48],
+  );
+  const cueOpacity = useTransform(
+    openerProgress,
+    [0, 0.25],
+    prefersReducedMotion ? [1, 1] : [1, 0],
+  );
+  const sequenceRef = useRef(null);
+
+  const scrollToSequence = () => {
+    const el = sequenceRef.current;
+    if (!el) return;
+    if (window.__ngiLenis) {
+      window.__ngiLenis.scrollTo(el, { duration: 1.1 });
+    } else {
+      el.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    }
+  };
 
   useEffect(() => {
-    setLightboxIdx(null);
     let active = true;
     const localMatch = FALLBACK_PROJECTS.find((p) => p.slug === slug) || null;
     setProject(localMatch);
@@ -105,484 +276,153 @@ export default function ProjectDetailPage() {
     };
   }, [slug]);
 
-  const gallerySlides = useMemo(() => {
-    if (!project) return [];
-    const list = [project.cover_image, ...(project.gallery || [])].filter(Boolean);
-    return Array.from(new Set(list));
-  }, [project]);
-
-  const closeLightbox = useCallback(() => setLightboxIdx(null), []);
-  const prevSlide = useCallback(
-    () => setLightboxIdx((i) => (i === null ? null : (i - 1 + gallerySlides.length) % gallerySlides.length)),
-    [gallerySlides.length],
-  );
-  const nextSlide = useCallback(
-    () => setLightboxIdx((i) => (i === null ? null : (i + 1) % gallerySlides.length)),
-    [gallerySlides.length],
-  );
-
-  useEffect(() => {
-    if (lightboxIdx === null) return undefined;
-    document.body.style.overflow = "hidden";
-    const onKey = (e) => {
-      if (e.key === "Escape") closeLightbox();
-      if (e.key === "ArrowLeft") prevSlide();
-      if (e.key === "ArrowRight") nextSlide();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [lightboxIdx, closeLightbox, prevSlide, nextSlide]);
+  const photographs = useMemo(() => getProjectPhotographs(project), [project]);
 
   if (status === "loading") {
     return (
-      <div className="ngi-container pt-40 pb-24 min-h-[60vh] bg-[#FCFBF8]" data-testid="project-loading">
+      <div
+        className="min-h-screen bg-[#E8E2D5] flex items-center justify-center px-6"
+        data-testid="project-loading"
+      >
         <PageMeta title="Loading Project" />
-        <p className="font-serif text-2xl font-light text-[#5E4F3D]">Loading project…</p>
+        <div className="h-px w-12 bg-[#8C713B]" />
       </div>
     );
   }
 
   if (status === "not-found" || !project) {
     return (
-      <div className="ngi-container pt-40 pb-28 min-h-[70vh] bg-[#FCFBF8]" data-testid="project-not-found">
+      <div
+        className="ngi-container pt-40 pb-28 min-h-[75vh] bg-[#E8E2D5]"
+        data-testid="project-not-found"
+      >
         <PageMeta title="Project Not Found" />
-        <div className="ngi-overline mb-4">
-          <ArchitecturalRule immediate />404
-        </div>
-        <h1 className="ngi-page-title max-w-none">Project not found.</h1>
-        <p className="mt-6 ngi-page-body max-w-lg">
-          This project could not be located. Explore our completed works across India instead.
-        </p>
-        <div className="mt-10 flex flex-wrap gap-6 items-center">
-          <Link to={basePath} className="ngi-button-primary">
-            &larr; All Work
-          </Link>
-          <Link to="/consultation" className="ngi-link-underline text-[11px] font-semibold uppercase tracking-[0.2em] text-[#7A5415]">
-            Book Consultation
+        <h1 className="font-serif text-4xl sm:text-5xl font-light text-[#10100F]">
+          Project not found.
+        </h1>
+        <div className="mt-10">
+          <Link
+            to={basePath}
+            className="inline-flex items-center gap-2 py-2.5 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.22em] text-[#735929] ngi-link-underline hover:text-[#10100F]"
+          >
+            <ArrowLeft size={14} className="text-[#8C713B]" />
+            <span>Back to Work</span>
           </Link>
         </div>
       </div>
     );
   }
 
+  const openingPhoto = photographs[0];
+  const sequencePhotos = photographs.slice(1);
   const idx = all.findIndex((p) => p.slug === project.slug);
   const next = all.length > 1 ? all[(idx >= 0 ? idx + 1 : 0) % all.length] : null;
-  const remainingGallery = project.gallery?.slice(1) || [];
-
-  const facts = [
-    { label: "Location", value: project.location },
-    { label: "Scale", value: project.area },
-    { label: "Completed", value: project.year },
-    { label: "Duration", value: project.duration },
-  ].filter((f) => Boolean(f.value));
 
   return (
-    <div data-testid="project-detail-page" className="bg-[#FCFBF8]">
+    <div
+      data-testid="project-detail-page"
+      className="bg-[#E8E2D5] text-[#10100F] overflow-x-clip"
+    >
       <PageMeta title={project.title} description={project.overview} />
+      <h1 className="sr-only">{project.title}</h1>
 
-      {/* Full-Bleed Architectural Hero */}
-      <section ref={heroRef} className="relative h-[82svh] md:h-[88svh] min-h-[520px] overflow-hidden bg-[#241E18]">
-        <motion.div
-          style={{ scale: heroScale, opacity: heroOpacity }}
-          initial={prefersReducedMotion ? { opacity: 1 } : { scale: 1.06, opacity: 0.75 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 1.15, ease: EASING.ARCHITECTURAL }}
-          className="absolute inset-0 will-change-transform"
+      {/* 1. Full-Screen Architectural Opening Photograph (Zero Overlaid Text) */}
+      {openingPhoto && (
+        <section
+          ref={openerRef}
+          className="relative h-[100svh] min-h-[540px] w-full overflow-hidden bg-[#10100F]"
         >
-          <img
-            src={optimizeImageUrl(project.cover_image, 1920, 84)}
-            alt={`${project.title} — ${project.location}`}
-            className="w-full h-full object-cover"
-            fetchPriority="high"
-            loading="eager"
-            decoding="async"
-          />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#241E18]/45 to-transparent" />
-          <div className="pointer-events-none absolute inset-0 ngi-hero-bottom-scrim" />
-        </motion.div>
-
-        <div className="relative h-full ngi-container flex flex-col justify-between pb-12 md:pb-20 text-[#F7F4EF] pt-28">
-          <div>
-            <Link
-              to={basePath}
-              className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.22em] uppercase text-[#F7F4EF]/85 hover:text-[#E4C991] transition-colors"
-            >
-              &larr; Work
-            </Link>
-          </div>
-
-          <div>
+          <motion.div
+            initial={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { clipPath: "inset(3% 1.5% 0% 1.5%)", opacity: 0.45 }
+            }
+            animate={{ clipPath: "inset(0% 0% 0% 0%)", opacity: 1 }}
+            transition={{ duration: 1.2, ease: EASING.ARCHITECTURAL }}
+            className="absolute inset-0 will-change-[clip-path,opacity]"
+          >
             <motion.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, ease: EASING.ARCHITECTURAL }}
-              className="text-[10px] font-semibold tracking-[0.24em] uppercase text-[#F7F4EF]/85 mb-4"
-            >
-              {project.category} &middot; {project.year}
-            </motion.div>
-            <h1 className="font-serif text-[#F7F4EF] text-4xl sm:text-5xl md:text-7xl lg:text-[5rem] font-light tracking-tight leading-[1.02] max-w-5xl">
-              <RevealText text={project.title} immediate delay={0.1} />
-            </h1>
-            <motion.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.3, ease: EASING.ARCHITECTURAL }}
-              className="mt-4 text-[#F7F4EF]/85 text-xs sm:text-sm tracking-[0.18em] uppercase"
-            >
-              {project.location}
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Minimal Monograph Facts & Overview */}
-      <section className="ngi-container py-20 md:py-28 lg:py-32">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          <FadeIn className="lg:col-span-4 space-y-6">
-            <dl className="divide-y divide-[#D7C7AE]/75 border-y border-[#D7C7AE]/75">
-              {facts.map((item) => (
-                <div key={item.label} className="py-3.5 flex items-baseline justify-between gap-4">
-                  <dt className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6E604F]">
-                    {item.label}
-                  </dt>
-                  <dd className="text-sm text-[#241E18] text-right">{item.value}</dd>
-                </div>
-              ))}
-            </dl>
-
-            {project.materials?.length > 0 && (
-              <div className="pt-2" data-testid="project-materials">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6E604F] mb-3">
-                  Materials
-                </div>
-                <p className="text-sm leading-[1.8] text-[#5E4F3D]">
-                  {project.materials.join(" · ")}
-                </p>
-              </div>
-            )}
-          </FadeIn>
-
-          <FadeIn delay={0.08} className="lg:col-span-7 lg:col-start-6">
-            <div data-testid="project-overview">
-              <div className="ngi-overline mb-5">
-                <ArchitecturalRule />Overview
-              </div>
-              <p className="font-serif text-2xl sm:text-3xl md:text-[2.15rem] font-light leading-[1.38] text-[#241E18]">
-                {project.overview}
-              </p>
-            </div>
-          </FadeIn>
-        </div>
-      </section>
-
-      {/* Sequence 01 — Expansive Primary Interior Plate */}
-      {project.gallery?.[0] && (
-        <section className="ngi-container">
-          <ArchitecturalMask className="aspect-[16/9] md:aspect-[19/10] bg-[#EFE6D6] relative group overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setLightboxIdx(gallerySlides.indexOf(project.gallery[0]))}
-              className="relative w-full h-full block text-left focus-visible:outline-none"
-              aria-label={`Inspect ${project.title} plate 02 fullscreen`}
+              style={{ scale: openerScale, y: openerY }}
+              initial={prefersReducedMotion ? { scale: 1 } : { scale: 1.06 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 1.45, ease: EASING.ARCHITECTURAL }}
+              className="w-full h-full will-change-transform"
             >
               <img
-                src={optimizeImageUrl(project.gallery[0], 1800, 84)}
-                alt={`${project.title} — primary interior view`}
-                className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.025]"
-                loading="lazy"
+                src={optimizeImageUrl(openingPhoto.src, 2000, 86)}
+                alt={openingPhoto.alt}
+                className="w-full h-full object-cover"
+                fetchPriority="high"
+                loading="eager"
                 decoding="async"
               />
-            </button>
-          </ArchitecturalMask>
-          <div className="mt-3 flex items-center justify-between text-[10px] uppercase tracking-[0.22em] text-[#6E604F]">
-            <span>Plate 02</span>
+            </motion.div>
+          </motion.div>
+
+          {/* Subtle top-edge scrim strictly for transparent navbar legibility at y=0 */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#10100F]/45 to-transparent" />
+
+          {/* Minimal text-free downward scroll indicator */}
+          <motion.div
+            style={{ opacity: cueOpacity }}
+            className="pointer-events-none absolute bottom-5 inset-x-0 z-10 flex justify-center"
+          >
             <button
               type="button"
-              onClick={() => setLightboxIdx(gallerySlides.indexOf(project.gallery[0]))}
-              className="hover:text-[#7A5415] transition-colors"
+              onClick={scrollToSequence}
+              aria-label="Scroll to project photographs"
+              className="pointer-events-auto w-11 h-11 flex items-center justify-center text-[#FCFBF8]/85 hover:text-[#E4C991] transition-colors duration-300 focus-visible:outline-none"
             >
-              View Fullscreen
+              <svg width="14" height="26" viewBox="0 0 14 26" fill="none" aria-hidden="true">
+                <line x1="7" y1="0" x2="7" y2="24" stroke="currentColor" strokeWidth="1" />
+                <polyline points="2,19 7,24.5 12,19" stroke="currentColor" strokeWidth="1" fill="none" />
+              </svg>
             </button>
-          </div>
+          </motion.div>
         </section>
       )}
 
-      {/* Editorial Context & Design Approach */}
-      {(project.challenge || project.concept) && (
-        <section className="ngi-container py-20 md:py-28 lg:py-32">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-16 border-t border-[#D7C7AE]/75 pt-12 md:pt-16">
-            {project.challenge && (
-              <FadeIn className="md:col-span-5">
-                <div data-testid="project-challenge">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438] mb-4">
-                    Context
-                  </div>
-                  <p className="ngi-page-body">{project.challenge}</p>
-                </div>
-              </FadeIn>
-            )}
+      {/* 2. Uninterrupted Image-Only Scrolling Sequence */}
+      <div ref={sequenceRef} className="pt-8 sm:pt-14 md:pt-20 pb-8 md:pb-16">
+        {sequencePhotos.map((photo, index) => {
+          const PlateComponent =
+            SEQUENCE_COMPOSITIONS[index % SEQUENCE_COMPOSITIONS.length];
+          return <PlateComponent key={`${photo.src}-${index}`} photo={photo} />;
+        })}
+      </div>
 
-            {project.concept && (
-              <FadeIn delay={0.08} className="md:col-span-6 md:col-start-7">
-                <div data-testid="project-concept">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438] mb-4">
-                    Design Approach
-                  </div>
-                  <p className="ngi-page-body">{project.concept}</p>
-                </div>
-              </FadeIn>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Sequence 02+ — Asymmetric Editorial Photography Gallery */}
-      {remainingGallery.length > 0 && (
-        <section className="ngi-container pb-20 md:pb-32">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-y-16 md:gap-y-28 md:gap-x-10 items-start">
-            {remainingGallery.map((src, i) => {
-              const slideIdx = gallerySlides.indexOf(src);
-              const plateNumber = String(i + 3).padStart(2, "0");
-              const { colClass, aspectClass, width } = getGalleryPlateLayout(
-                i,
-                remainingGallery.length,
-              );
-
-              return (
-                <div key={`${src}-${i}`} className={colClass}>
-                  <ArchitecturalMask
-                    delay={(i % 3) * 0.06}
-                    className={`${aspectClass} bg-[#EFE6D6] relative group overflow-hidden`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIdx(slideIdx >= 0 ? slideIdx : 0)}
-                      aria-label={`Inspect ${project.title} plate ${plateNumber}`}
-                      className="relative w-full h-full block text-left focus-visible:outline-none"
-                    >
-                      <img
-                        src={optimizeImageUrl(src, width, 84)}
-                        alt={`${project.title} — architectural view ${plateNumber}`}
-                        className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.025]"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </button>
-                  </ArchitecturalMask>
-                  <div className="mt-3 flex items-center justify-between text-[10px] uppercase tracking-[0.22em] text-[#6E604F]">
-                    <span>Plate {plateNumber}</span>
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIdx(slideIdx >= 0 ? slideIdx : 0)}
-                      className="hover:text-[#7A5415] transition-colors"
-                    >
-                      View Fullscreen
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Understated Execution Timeline */}
-      {project.timeline_phases?.length > 0 && (
-        <section className="ngi-container pb-20 md:pb-28" data-testid="project-timeline">
-          <FadeIn className="border-t border-[#D7C7AE]/75 pt-12 md:pt-16">
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 mb-10">
-              <div className="ngi-overline">
-                <ArchitecturalRule />Execution Schedule
-              </div>
-              {project.duration && (
-                <div className="text-[11px] uppercase tracking-[0.2em] text-[#6E604F]">
-                  Total Duration · {project.duration}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-8">
-              {project.timeline_phases.map((ph, i) => (
-                <div key={ph.phase} className="border-t border-[#D7C7AE]/60 pt-4">
-                  <div className="text-[10px] uppercase tracking-[0.22em] text-[#9A7438]">
-                    {String(i + 1).padStart(2, "0")}
-                  </div>
-                  <h3 className="font-serif text-xl md:text-2xl font-light mt-2 text-[#241E18]">
-                    {ph.phase}
-                  </h3>
-                  <div className="text-xs text-[#5E4F3D] mt-1">{ph.duration}</div>
-                </div>
-              ))}
-            </div>
-          </FadeIn>
-        </section>
-      )}
-
-      {/* Minimal Client Reflection */}
-      {project.testimonial_quote && (
-        <section className="ngi-container pb-20 md:pb-28" data-testid="project-testimonial">
-          <FadeIn className="border-t border-[#D7C7AE]/75 pt-14 md:pt-20 max-w-4xl">
-            <blockquote className="font-serif text-3xl md:text-5xl font-light leading-[1.22] text-[#241E18]">
-              “{project.testimonial_quote}”
-            </blockquote>
-            {project.testimonial_author && (
-              <div className="mt-7 text-[11px] font-semibold tracking-[0.22em] uppercase text-[#9A7438]">
-                &mdash; {project.testimonial_author}
-              </div>
-            )}
-          </FadeIn>
-        </section>
-      )}
-
-      {/* Next Project Monograph Spread */}
-      {next && next.slug !== project.slug && (
-        <section className="ngi-container pb-16 md:pb-24" data-testid="project-next-nav">
-          <Link
-            to={`${basePath}/${next.slug}`}
-            className="group grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center border-t border-[#D7C7AE]/80 pt-14 md:pt-20 focus-visible:outline-none"
-          >
-            <div className="md:col-span-6">
-              <div className="ngi-overline mb-4 text-[#9A7438]">
-                <ArchitecturalRule />Next Project
-              </div>
-              <h3 className="font-serif text-3xl md:text-5xl font-light leading-[1.08] text-[#241E18] group-hover:text-[#7A5415] transition-colors">
-                {next.title}
-              </h3>
-              <div className="mt-3 text-[11px] uppercase tracking-[0.2em] text-[#6E604F]">
-                {next.location}
-                {next.year ? ` · ${next.year}` : ""}
-              </div>
-              <div className="mt-8 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] ngi-link-underline">
-                <span>View Project</span>
-                <ArrowUpRight
-                  size={14}
-                  className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                />
-              </div>
-            </div>
-
-            <div className="md:col-span-5 md:col-start-8">
-              <div className="aspect-[16/10] bg-[#EFE6D6] overflow-hidden">
-                <img
-                  src={optimizeImageUrl(next.cover_image, 1100, 82)}
-                  alt={`${next.title} — ${next.location}`}
-                  className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </div>
-            </div>
-          </Link>
-        </section>
-      )}
-
-      {/* Quiet Bottom Navigation */}
-      <section className="ngi-container pb-24 md:pb-32 pt-4 flex flex-wrap items-center justify-between gap-6 border-t border-[#D7C7AE]/50">
+      {/* 3. Minimal Architectural Return & Next Project Handoff */}
+      <nav
+        aria-label="Project gallery navigation"
+        data-testid="project-next-nav"
+        className="ngi-container py-16 md:py-24 border-t border-[#10100F]/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6"
+      >
         <Link
           to={basePath}
-          className="ngi-link-underline text-[11px] font-semibold uppercase tracking-[0.22em] text-[#5E4F3D] hover:text-[#241E18] py-2"
+          data-testid="back-to-work-link"
+          className="group inline-flex items-center gap-3 py-3 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#10100F] hover:text-[#735929] transition-colors"
         >
-          &larr; All Work
+          <ArrowLeft
+            size={14}
+            className="text-[#8C713B] transition-transform duration-300 group-hover:-translate-x-1"
+          />
+          <span>Back to Work</span>
         </Link>
-        <Link to="/consultation" className="magnetic ngi-button-primary gap-2">
-          <span>Discuss a similar project</span>
-          <ArrowUpRight size={15} />
-        </Link>
-      </section>
 
-      {/* Interactive Full-Screen Architectural Lightbox */}
-      <AnimatePresence>
-        {lightboxIdx !== null && gallerySlides[lightboxIdx] && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${project.title} image gallery`}
-            className="fixed inset-0 z-[110] bg-[#171717]/96 backdrop-blur-md flex flex-col justify-between p-5 md:p-10 text-white"
-            onClick={closeLightbox}
+        {next && next.slug !== project.slug && (
+          <Link
+            to={`${basePath}/${next.slug}`}
+            className="group inline-flex items-center gap-3 py-3 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#735929] hover:text-[#10100F] transition-colors"
           >
-            <div className="flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C8A46A]">
-                  {project.title}
-                </div>
-                <div className="text-xs text-white/65 mt-1">
-                  {String(lightboxIdx + 1).padStart(2, "0")} / {String(gallerySlides.length).padStart(2, "0")}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeLightbox}
-                aria-label="Close gallery"
-                className="w-11 h-11 border border-white/20 flex items-center justify-center hover:border-[#C8A46A] hover:text-[#C8A46A] transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="relative flex-1 flex items-center justify-center my-6 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={gallerySlides[lightboxIdx]}
-                  src={optimizeImageUrl(gallerySlides[lightboxIdx], 1920, 86)}
-                  alt={`${project.title} — plate ${lightboxIdx + 1}`}
-                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.985 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.01 }}
-                  transition={{ duration: 0.35, ease: EASING.ARCHITECTURAL }}
-                  className="max-h-[76vh] max-w-full object-contain"
-                />
-              </AnimatePresence>
-            </div>
-
-            <div className="flex items-center justify-between gap-4" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                onClick={prevSlide}
-                className="inline-flex items-center gap-2 border border-white/20 px-4 py-2.5 text-[11px] uppercase tracking-[0.2em] hover:border-[#C8A46A] hover:text-[#C8A46A] transition-colors"
-              >
-                <ChevronLeft size={15} />
-                <span className="hidden sm:inline">Previous</span>
-              </button>
-
-              <div className="flex items-center gap-2 overflow-x-auto max-w-[60vw] py-1">
-                {gallerySlides.map((slideSrc, sIdx) => (
-                  <button
-                    key={slideSrc}
-                    type="button"
-                    onClick={() => setLightboxIdx(sIdx)}
-                    aria-label={`View plate ${sIdx + 1}`}
-                    className={`w-12 h-9 shrink-0 overflow-hidden border transition-all ${
-                      sIdx === lightboxIdx ? "border-[#C8A46A] opacity-100" : "border-white/15 opacity-45 hover:opacity-80"
-                    }`}
-                  >
-                    <img
-                      src={optimizeImageUrl(slideSrc, 200, 70)}
-                      alt={`${project.title} thumbnail ${sIdx + 1}`}
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={nextSlide}
-                className="inline-flex items-center gap-2 border border-white/20 px-4 py-2.5 text-[11px] uppercase tracking-[0.2em] hover:border-[#C8A46A] hover:text-[#C8A46A] transition-colors"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          </motion.div>
+            <span>Next — {next.title}</span>
+            <ArrowRight
+              size={14}
+              className="text-[#8C713B] transition-transform duration-300 group-hover:translate-x-1"
+            />
+          </Link>
         )}
-      </AnimatePresence>
+      </nav>
     </div>
   );
 }

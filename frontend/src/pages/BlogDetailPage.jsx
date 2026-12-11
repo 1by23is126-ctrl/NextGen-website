@@ -99,13 +99,13 @@ export default function BlogDetailPage() {
   }
 
   return (
-    <article data-testid="blog-detail-page" className="pt-20 md:pt-24">
+    <article data-testid="blog-detail-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta title={post.title} description={post.excerpt} />
 
       <header className="ngi-page-hero max-w-4xl">
         <Link
           to="/journal"
-          className="text-[11px] font-semibold tracking-[0.22em] uppercase text-[#5E4F3D] ngi-link-underline hover:text-[#7A5415]"
+          className="inline-flex items-center min-h-[44px] text-[11px] font-semibold tracking-[0.22em] uppercase text-[#5E4F3D] ngi-link-underline hover:text-[#735929]"
         >
           &larr; Journal
         </Link>
@@ -124,7 +124,7 @@ export default function BlogDetailPage() {
       </header>
 
       <section className="ngi-container">
-        <ArchitecturalMask immediate className="aspect-[16/9] border border-[#D7C7AE] rounded-[2px] bg-[#EFE6D6]">
+        <ArchitecturalMask immediate className="aspect-[16/9] bg-[#EFE6D6] overflow-hidden">
           <div className="ngi-image-zoom w-full h-full">
             <img
               src={optimizeImageUrl(post.cover_image, 1600, 82)}
@@ -171,19 +171,17 @@ export default function BlogDetailPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
               {related.map((p, i) => (
                 <Link key={p.id || p.slug} to={`/journal/${p.slug}`} className="group block">
-                  <div className="ngi-gallery-frame mb-5">
-                    <ArchitecturalMask delay={i * 0.08} className="aspect-[5/4] bg-[#EFE6D6]">
-                      <div className="ngi-image-zoom w-full h-full">
-                        <img
-                          src={optimizeImageUrl(p.cover_image, 900, 80)}
-                          alt={p.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </div>
-                    </ArchitecturalMask>
-                  </div>
+                  <ArchitecturalMask delay={i * 0.08} className="aspect-[5/4] bg-[#EFE6D6] overflow-hidden mb-5">
+                    <div className="ngi-image-zoom w-full h-full">
+                      <img
+                        src={optimizeImageUrl(p.cover_image, 900, 80)}
+                        alt={p.title}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  </ArchitecturalMask>
                   <div className="ngi-page-label mb-2 text-[#7A5415]">
                     {p.category} &middot; {p.read_time} min read
                   </div>

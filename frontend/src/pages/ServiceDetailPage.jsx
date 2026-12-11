@@ -34,12 +34,12 @@ export default function ServiceDetailPage() {
 
   if (!service) {
     return (
-      <div className="ngi-container pt-40 pb-24" data-testid="service-not-found">
+      <div className="ngi-container ngi-page-shell pt-32 pb-24 bg-[#FCFBF8]" data-testid="service-not-found">
         <PageMeta title="Service Not Found" />
-        <div className="ngi-overline mb-4">
+        <div className="ngi-overline mb-4 text-[#735929]">
           <ArchitecturalRule immediate />404
         </div>
-        <h1 className="ngi-page-title max-w-none">Service not found.</h1>
+        <h1 className="ngi-page-title max-w-none text-[#10100F]">Service not found.</h1>
         <button type="button" onClick={() => navigate("/services")} className="mt-8 ngi-button-secondary">
           Back to services
         </button>
@@ -54,21 +54,24 @@ export default function ServiceDetailPage() {
   const next = SERVICES[(idx + 1) % SERVICES.length];
 
   return (
-    <div data-testid="service-detail-page" className="pt-20 md:pt-24">
+    <div data-testid="service-detail-page" className="ngi-page-shell bg-[#FCFBF8] text-[#241E18]">
       <PageMeta title={service.title} description={service.overview} />
 
-      <section className="ngi-container pt-10 pb-8">
-        <Link to="/services" className="text-[11px] font-semibold tracking-[0.22em] uppercase text-[#5E4F3D] ngi-link-underline hover:text-[#7A5415]">
+      <section className="ngi-container pt-8 pb-6">
+        <Link
+          to="/services"
+          className="inline-flex items-center min-h-[44px] text-[11px] font-semibold tracking-[0.22em] uppercase text-[#5E4F3D] ngi-link-underline hover:text-[#735929]"
+        >
           &larr; All services
         </Link>
       </section>
 
-      <section className="ngi-container grid grid-cols-1 md:grid-cols-12 gap-10 items-end mb-14">
+      <section className="ngi-container grid grid-cols-1 md:grid-cols-12 gap-10 items-end mb-12 md:mb-16">
         <FadeIn className="md:col-span-7">
-          <div className="ngi-overline mb-4">
+          <div className="ngi-overline mb-4 text-[#735929]">
             <ArchitecturalRule immediate />Service &middot; {String(idx + 1).padStart(2, "0")}
           </div>
-          <h1 className="ngi-page-title max-w-none">
+          <h1 className="ngi-page-title max-w-none text-[#10100F]">
             <RevealText text={service.title} immediate delay={0.1} />
           </h1>
         </FadeIn>
@@ -78,7 +81,7 @@ export default function ServiceDetailPage() {
       </section>
 
       <section className="ngi-container mb-20 md:mb-28">
-        <ArchitecturalMask immediate className="aspect-[16/9] border border-[#D7C7AE] rounded-[2px] bg-[#EFE6D6]">
+        <ArchitecturalMask immediate className="aspect-[16/9] bg-[#EFE6D6] overflow-hidden">
           <div className="ngi-image-zoom w-full h-full">
             <img
               src={optimizeImageUrl(service.image, 1600, 82)}
@@ -93,19 +96,21 @@ export default function ServiceDetailPage() {
 
       <section className="ngi-container grid grid-cols-1 md:grid-cols-12 gap-12 mb-20 md:mb-28">
         <FadeIn className="md:col-span-5">
-          <div className="ngi-overline mb-4">
+          <div className="ngi-overline mb-4 text-[#735929]">
             <ArchitecturalRule />Overview
           </div>
-          <h2 className="ngi-section-heading">What you get when you work with us on this.</h2>
+          <h2 className="ngi-section-heading text-[#10100F]">
+            What you get when you work with us on this.
+          </h2>
         </FadeIn>
         <FadeIn className="md:col-span-6 md:col-start-7" delay={0.1}>
-          <p className="ngi-page-body">{service.overview}</p>
-          <StaggerGrid className="mt-10 divide-y divide-[#D7C7AE] border-y border-[#D7C7AE]" stagger={0.07}>
+          <p className="ngi-page-body text-[#241E18]/90">{service.overview}</p>
+          <StaggerGrid className="mt-10 divide-y divide-[#8C713B]/30 border-y border-[#8C713B]/30" stagger={0.07}>
             {service.benefits.map((b, i) => (
               <StaggerItem key={b} className="flex items-baseline gap-5 py-4">
-                  <span className="text-[#7A5415] font-serif text-xl shrink-0">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
+                <span className="text-[#735929] font-serif text-xl shrink-0">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
                 <span className="text-[#241E18] leading-relaxed">{b}</span>
               </StaggerItem>
             ))}
@@ -113,19 +118,21 @@ export default function ServiceDetailPage() {
         </FadeIn>
       </section>
 
-      <section className="bg-[#EFE6D6]/75 border-y border-[#D7C7AE]">
+      <section className="bg-[#E8E2D5]/75 border-y border-[#8C713B]/25">
         <div className="ngi-container ngi-section">
           <FadeIn className="mb-12">
-            <div className="ngi-overline mb-4">
+            <div className="ngi-overline mb-4 text-[#735929]">
               <ArchitecturalRule />Workflow
             </div>
-            <h2 className="ngi-section-heading">How this discipline moves from brief to handover.</h2>
+            <h2 className="ngi-section-heading text-[#10100F]">
+              How this discipline moves from brief to handover.
+            </h2>
           </FadeIn>
           <StaggerGrid className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6" stagger={0.06}>
             {service.process.map((p, i) => (
-              <StaggerItem key={p} className="border-t border-[#9A7438]/40 pt-4">
-                <div className="ngi-page-label">Step {String(i + 1).padStart(2, "0")}</div>
-                <div className="font-serif text-xl md:text-2xl mt-2 text-[#241E18]">{p}</div>
+              <StaggerItem key={p} className="border-t border-[#8C713B]/40 pt-4">
+                <div className="ngi-meta text-[#735929]">Step {String(i + 1).padStart(2, "0")}</div>
+                <div className="font-serif text-xl md:text-2xl mt-2 text-[#10100F]">{p}</div>
               </StaggerItem>
             ))}
           </StaggerGrid>
@@ -134,12 +141,14 @@ export default function ServiceDetailPage() {
 
       <section className="ngi-section ngi-container">
         <FadeIn className="mb-12">
-          <div className="ngi-overline mb-4">
+          <div className="ngi-overline mb-4 text-[#735929]">
             <ArchitecturalRule />Common Questions
           </div>
-          <h2 className="ngi-section-heading">Questions about {formatServiceName(service.title)}.</h2>
+          <h2 className="ngi-section-heading text-[#10100F]">
+            Questions about {formatServiceName(service.title)}.
+          </h2>
         </FadeIn>
-        <div className="max-w-3xl border-y border-[#D7C7AE] divide-y divide-[#D7C7AE]">
+        <div className="max-w-3xl border-y border-[#8C713B]/30 divide-y divide-[#8C713B]/30">
           {service.faqs.map((f, i) => {
             const isOpen = openFaq === i;
             return (
@@ -150,13 +159,13 @@ export default function ServiceDetailPage() {
                   aria-expanded={isOpen}
                   aria-controls={`service-faq-panel-${i}`}
                   data-testid={`service-faq-${i}`}
-                  className="w-full flex items-center justify-between py-6 text-left gap-4"
+                  className="w-full min-h-[56px] flex items-center justify-between py-6 text-left gap-4"
                 >
-                  <h3 className="font-serif text-xl md:text-2xl font-light text-[#241E18] pr-6">{f.q}</h3>
+                  <h3 className="font-serif text-xl md:text-2xl font-light text-[#10100F] pr-6">{f.q}</h3>
                   {isOpen ? (
-                    <Minus size={18} className="text-[#7A5415] shrink-0" />
+                    <Minus size={18} className="text-[#735929] shrink-0" />
                   ) : (
-                    <Plus size={18} className="text-[#9A7438] shrink-0" />
+                    <Plus size={18} className="text-[#735929] shrink-0" />
                   )}
                 </button>
                 <div
@@ -179,16 +188,18 @@ export default function ServiceDetailPage() {
 
       {related.length > 0 && (
         <section className="ngi-container pb-20 md:pb-28">
-          <FadeIn className="mb-12 border-t border-[#D7C7AE] pt-16">
-            <div className="ngi-overline mb-4">
+          <FadeIn className="mb-12 border-t border-[#8C713B]/25 pt-16">
+            <div className="ngi-overline mb-4 text-[#735929]">
               <ArchitecturalRule />Related Projects
             </div>
-            <h2 className="font-serif text-3xl md:text-5xl font-light text-[#241E18]">Recently from the studio.</h2>
+            <h2 className="font-serif text-3xl md:text-5xl font-light text-[#10100F]">
+              Recently from the studio.
+            </h2>
           </FadeIn>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {related.map((p, i) => (
               <Link key={p.slug} to={`/portfolio/${p.slug}`} className="group block">
-                <ArchitecturalMask delay={i * 0.08} className="aspect-[4/5] bg-[#EFE6D6] border border-[#D7C7AE] rounded-[2px]">
+                <ArchitecturalMask delay={i * 0.08} className="aspect-[4/5] bg-[#EFE6D6] overflow-hidden">
                   <div className="ngi-image-zoom w-full h-full">
                     <img
                       src={optimizeImageUrl(p.cover_image, 800, 80)}
@@ -199,10 +210,10 @@ export default function ServiceDetailPage() {
                     />
                   </div>
                 </ArchitecturalMask>
-                <div className="ngi-page-label mt-4">
+                <div className="ngi-meta mt-4 text-[#735929]">
                   {p.category} &middot; {p.location}
                 </div>
-                <h3 className="mt-1.5 font-serif text-2xl text-[#241E18] group-hover:text-[#7A5415] transition-colors">
+                <h3 className="mt-1.5 font-serif text-2xl text-[#10100F] group-hover:text-[#735929] transition-colors">
                   {p.title}
                 </h3>
               </Link>
@@ -211,33 +222,35 @@ export default function ServiceDetailPage() {
         </section>
       )}
 
-      <section className="ngi-container pb-16">
-        <Link to={`/services/${next.slug}`} className="group block border-t border-[#D7C7AE] pt-10">
-          <div className="ngi-overline mb-4 text-[#5E4F3D]">
+      <section className="ngi-container pb-20">
+        <Link to={`/services/${next.slug}`} className="group block border-t border-[#8C713B]/30 pt-10 min-h-[44px]">
+          <div className="ngi-overline mb-4 text-[#735929]">
             <ArchitecturalRule />Next Service
           </div>
           <div className="flex items-end justify-between gap-4">
-            <h3 className="font-serif text-3xl md:text-5xl font-light text-[#241E18] group-hover:text-[#7A5415] transition-colors">
+            <h3 className="font-serif text-3xl md:text-5xl font-light text-[#10100F] group-hover:text-[#735929] transition-colors">
               {next.title}
             </h3>
             <ArrowUpRight
               size={26}
-              className="shrink-0 text-[#9A7438] group-hover:text-[#7A5415] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all duration-300"
+              className="shrink-0 text-[#735929] group-hover:text-[#10100F] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all duration-300"
             />
           </div>
         </Link>
       </section>
 
-      <section className="ngi-container pb-24 md:pb-32">
-        <FadeIn className="bg-[#EFE6D6] border border-[#D7C7AE] text-[#241E18] p-10 md:p-16 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-8">
-          <h2 className="font-serif text-3xl md:text-4xl font-light text-[#241E18] max-w-xl">
-            Have a brief in {formatServiceName(service.title)}? Let’s talk it through.
-          </h2>
-          <Link to={`/consultation?service=${encodeURIComponent(service.title)}`} className="magnetic ngi-button-primary gap-3 shrink-0">
+      <section className="bg-[#10100F] text-[#E8E2D5] border-t border-[#8C713B]/30">
+        <div className="ngi-container py-20 md:py-24 flex flex-col md:flex-row md:items-center justify-between gap-8">
+          <FadeIn>
+            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#FCFBF8] max-w-xl leading-[1.15]">
+              Have a brief in {formatServiceName(service.title)}? Let’s talk it through.
+            </h2>
+          </FadeIn>
+          <Link to={`/consultation?service=${encodeURIComponent(service.title)}`} className="magnetic ngi-button-accent gap-3 shrink-0">
             <span>Book Consultation</span>
             <ArrowUpRight size={15} />
           </Link>
-        </FadeIn>
+        </div>
       </section>
     </div>
   );

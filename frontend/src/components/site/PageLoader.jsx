@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { BrandMark } from "@/components/site/Motion";
+import BrandLogo from "@/components/site/BrandLogo";
 import { EASING } from "@/lib/animationConfig";
 
 const PageLoader = memo(function PageLoader() {
@@ -32,7 +32,7 @@ const PageLoader = memo(function PageLoader() {
       } catch {
         // ignore
       }
-    }, 680);
+    }, 480);
     return () => window.clearTimeout(timer);
   }, [done, prefersReducedMotion]);
 
@@ -45,26 +45,30 @@ const PageLoader = memo(function PageLoader() {
           initial={{ clipPath: "inset(0% 0% 0% 0%)" }}
           exit={{ clipPath: "inset(0% 0% 100% 0%)" }}
           transition={{ duration: 0.65, ease: EASING.EMPHASIS }}
-          className="fixed inset-0 z-[100] bg-[#FCFBF8] text-[#241E18] flex items-center justify-center pointer-events-none border-b border-[#D7C7AE]"
+          className="fixed inset-0 z-[100] bg-[#100F0D] text-[#FCFBF8] flex items-center justify-center pointer-events-none border-b border-[#8C713B]/40"
           data-testid="page-loader"
           aria-hidden="true"
         >
-          <div className="flex flex-col items-center gap-5">
-            <BrandMark size={28} animated />
-            <div className="overflow-hidden">
-              <motion.div
-                initial={{ y: "100%", opacity: 0 }}
-                animate={{ y: "0%", opacity: 1 }}
-                transition={{ duration: 0.5, delay: 0.12, ease: EASING.ARCHITECTURAL }}
-                className="font-serif text-2xl md:text-3xl tracking-tight text-[#241E18]"
-              >
-                NextGen <span className="italic text-[#7A5415]">Interiors</span>
-              </motion.div>
-            </div>
+          <div className="flex flex-col items-center gap-6 px-6">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.55, ease: EASING.ARCHITECTURAL }}
+              style={{
+                maskImage: "radial-gradient(circle at center, black 55%, transparent 96%)",
+                WebkitMaskImage: "radial-gradient(circle at center, black 55%, transparent 96%)",
+              }}
+            >
+              <BrandLogo
+                variant="full"
+                tone="original"
+                className="w-60 sm:w-72 md:w-80 h-auto"
+              />
+            </motion.div>
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: 0.55, delay: 0.14, ease: EASING.ARCHITECTURAL }}
+              transition={{ duration: 0.6, delay: 0.14, ease: EASING.ARCHITECTURAL }}
               className="h-px bg-[#C8A46A] w-[180px] origin-left"
             />
           </div>

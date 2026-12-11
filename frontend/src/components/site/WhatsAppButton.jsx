@@ -1,16 +1,23 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import { whatsappUrl } from "@/data/business";
 import { AnimatePresence, motion, useScroll, useMotionValueEvent, useReducedMotion } from "framer-motion";
 
 export default function WhatsAppButton() {
   const [visible, setVisible] = useState(false);
+  const { pathname } = useLocation();
   const { scrollY } = useScroll();
   const prefersReducedMotion = useReducedMotion();
+
+  const hideOnWork =
+    pathname.startsWith("/portfolio") || pathname.startsWith("/work");
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     setVisible(latest > 320);
   });
+
+  if (hideOnWork) return null;
 
   return (
     <AnimatePresence>
@@ -31,7 +38,7 @@ export default function WhatsAppButton() {
           <div className="bg-[#7A5415] hover:bg-[#56390B] text-white border border-[#C8A46A]/60 w-[52px] h-[52px] rounded-[2px] flex items-center justify-center transition-colors duration-300 shadow-[0_14px_32px_rgba(36,30,24,0.18)]">
             <MessageCircle size={20} strokeWidth={1.6} />
           </div>
-          <span className="hidden md:block absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-[#FFFFFF] text-[#241E18] border border-[#D7C7AE] text-[10px] font-semibold tracking-[0.2em] uppercase px-3.5 py-2 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-[2px] shadow-sm">
+          <span className="hidden md:block absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-[#FFFFFF] text-[#241E18] border border-[#D7C7AE] text-[10px] font-semibold tracking-[0.2em] uppercase px-3.5 py-2 whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300 pointer-events-none rounded-[2px] shadow-sm">
             Chat on WhatsApp
           </span>
         </motion.a>

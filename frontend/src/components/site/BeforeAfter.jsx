@@ -134,10 +134,10 @@ export default function BeforeAfter({
           <MoveHorizontal size={16} className="text-[#7A5415]" />
         </div>
       </div>
-      <div className="absolute top-4 left-4 text-[10px] font-semibold tracking-[0.22em] uppercase text-[#241E18] bg-[#FCFBF8]/90 border border-[#D7C7AE] px-3 py-1.5 backdrop-blur-sm">
+      <div className="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 max-w-[44%] sm:max-w-none truncate text-[8.5px] sm:text-[10px] font-semibold tracking-[0.08em] sm:tracking-[0.22em] uppercase text-[#241E18] bg-[#FCFBF8]/90 border border-[#D7C7AE] px-2 sm:px-3 py-1 sm:py-1.5 backdrop-blur-sm pointer-events-none">
         {labelBefore}
       </div>
-      <div className="absolute top-4 right-4 text-[10px] font-semibold tracking-[0.22em] uppercase text-white bg-[#7A5415]/90 border border-[#56390B] px-3 py-1.5 backdrop-blur-sm">
+      <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 max-w-[52%] sm:max-w-none truncate text-[8.5px] sm:text-[10px] font-semibold tracking-[0.08em] sm:tracking-[0.22em] uppercase text-white bg-[#7A5415]/90 border border-[#56390B] px-2 sm:px-3 py-1 sm:py-1.5 backdrop-blur-sm pointer-events-none">
         {labelAfter}
       </div>
     </div>

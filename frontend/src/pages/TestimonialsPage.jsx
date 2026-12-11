@@ -50,13 +50,13 @@ const TESTIMONIALS = [
 
 export default function TestimonialsPage() {
   return (
-    <div data-testid="testimonials-page" className="pt-20 md:pt-24">
+    <div data-testid="testimonials-page" className="ngi-page-shell bg-[#FCFBF8]">
       <PageMeta
         title="Client Stories"
         description="Reflections from homeowners, founders, and studio partners who inhabit NextGen Interiors spaces across India."
       />
 
-      <section className="ngi-page-hero border-b border-[#D7C7AE] bg-[#FFFFFF]">
+      <section className="ngi-page-hero border-b border-[#8C713B]/25 bg-[#FCFBF8]">
         <FadeIn>
           <div className="ngi-overline mb-6">
             <ArchitecturalRule immediate />Said About the Studio
@@ -90,9 +90,9 @@ export default function TestimonialsPage() {
                 </div>
                 <Link
                   to={`/portfolio/${t.slug}`}
-                  className="group inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline shrink-0"
+                  className="group inline-flex items-center gap-1.5 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#735929] hover:text-[#10100F] shrink-0"
                 >
-                  <span>{t.project}</span>
+                  <span className="ngi-link-underline">{t.project}</span>
                   <ArrowUpRight size={13} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </Link>
               </div>
@@ -101,13 +101,13 @@ export default function TestimonialsPage() {
         </StaggerGrid>
       </section>
 
-      <section className="ngi-container pb-24 md:pb-32">
-        <FadeIn className="bg-[#EFE6D6] border border-[#D7C7AE] text-[#241E18] p-10 md:p-16 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-8">
+      <section className="bg-[#E8E2D5]/75 border-t border-[#8C713B]/25">
+        <FadeIn className="ngi-container py-16 md:py-24 flex flex-col md:flex-row md:items-center justify-between gap-8">
           <div>
-            <div className="ngi-overline mb-3">
+            <div className="ngi-overline mb-3 text-[#735929]">
               <ArchitecturalRule />Start Your Project
             </div>
-            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#241E18] max-w-xl">
+            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#10100F] max-w-xl">
               Curious what working together feels like?
             </h2>
           </div>

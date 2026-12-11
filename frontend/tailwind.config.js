@@ -13,6 +13,21 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        ngi: {
+          black: 'var(--ngi-black)',
+          charcoal: 'var(--ngi-charcoal)',
+          ivory: 'var(--ngi-ivory)',
+          alabaster: 'var(--ngi-alabaster)',
+          stone: 'var(--ngi-stone)',
+          taupe: 'var(--ngi-taupe)',
+          ink: 'var(--ngi-ink)',
+          walnut: 'var(--ngi-walnut)',
+          muted: 'var(--ngi-text-muted)',
+          agedGold: 'var(--ngi-aged-gold)',
+          goldText: 'var(--ngi-gold-text)',
+          goldBold: 'var(--ngi-gold-bold)',
+          goldPale: 'var(--ngi-gold-pale)',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

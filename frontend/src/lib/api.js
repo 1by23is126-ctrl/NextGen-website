@@ -12,7 +12,7 @@ export const API = `${resolvedBase}/api`;
 export const api = axios.create({
   baseURL: API,
   withCredentials: true,
-  timeout: 8000,
+  timeout: 15000,
   headers: { "Content-Type": "application/json" },
 });
 

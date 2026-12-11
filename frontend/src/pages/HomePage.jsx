@@ -9,7 +9,6 @@ import { EASING } from "@/lib/animationConfig";
 import {
   ArchitecturalMask,
   ArchitecturalRule,
-  CursorTiltFrame,
   FadeIn,
   ParallaxImage,
   RevealText,
@@ -129,7 +128,7 @@ const CLIENT_VOICES = [
 const CITIES = ["BENGALURU", "MUMBAI", "NEW DELHI", "HYDERABAD", "PUNE", "GOA"];
 
 /* -------------------------------------------------------------------------- */
-/* CONCEPT A HERO: WHITE / BEIGE / GOLD MONOGRAPH + DARK GOLD FOCUS          */
+/* HERO: ALABASTER MONOGRAPH + SCROLL-EXPANDING PLATE                         */
 /* -------------------------------------------------------------------------- */
 const MonographHero = memo(function MonographHero() {
   const stageRef = useRef(null);
@@ -158,7 +157,7 @@ const MonographHero = memo(function MonographHero() {
   });
 
   const headerY = useTransform(scrollYProgress, [0, 0.45], [0, -64]);
-  const headerOpacity = useTransform(scrollYProgress, [0, 0.35], [1, 0]);
+  const headerOpacity = useTransform(scrollYProgress, [0, 0.34], [1, 0]);
 
   const leftCoordX = useTransform(scrollYProgress, [0, 0.4], [0, -70]);
   const rightCoordX = useTransform(scrollYProgress, [0, 0.4], [0, 70]);
@@ -168,8 +167,8 @@ const MonographHero = memo(function MonographHero() {
     scrollYProgress,
     [0, 0.72],
     isMobile
-      ? ["inset(42% 6% 6% 6%)", "inset(0% 0% 0% 0%)"]
-      : ["inset(34% 29% 5% 29%)", "inset(0% 0% 0% 0%)"],
+      ? ["inset(48% 6% 6% 6%)", "inset(0% 0% 0% 0%)"]
+      : ["inset(40% 29% 5% 29%)", "inset(0% 0% 0% 0%)"],
   );
   const imgScale = useTransform(scrollYProgress, [0, 0.78], [1.1, 1]);
   const overlayCaptionOpacity = useTransform(scrollYProgress, [0.55, 0.85], [0, 1]);
@@ -177,34 +176,89 @@ const MonographHero = memo(function MonographHero() {
 
   const activePlate = HERO_PLATES[plateIdx];
 
+  if (prefersReducedMotion) {
+    return (
+      <section
+        ref={stageRef}
+        data-testid="home-hero"
+        className="bg-gradient-to-b from-[#FFFFFF] via-[#FCFBF8] to-[#EFE6D6] pt-28 md:pt-32 pb-16"
+      >
+        <div className="ngi-container text-center">
+          <div className="ngi-overline mb-3 md:mb-4 flex items-center justify-center">
+            <ArchitecturalRule immediate />
+            <span>Interior Architecture &middot; Bengaluru</span>
+          </div>
+          <h1 className="font-serif text-[#241E18] text-[2.15rem] sm:text-5xl md:text-6xl lg:text-[4.35rem] font-light tracking-tight leading-[1.03] max-w-4xl mx-auto">
+            Spaces shaped by <em className="text-[#7A5415] font-normal">light, stone,</em> and quiet restraint.
+          </h1>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-6">
+            <Link
+              to="/portfolio"
+              data-testid="hero-secondary-cta"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline hover:text-[#241E18]"
+            >
+              <span>View Work</span>
+              <ArrowUpRight size={12} />
+            </Link>
+            <Link
+              to="/consultation"
+              data-testid="hero-primary-cta"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#241E18] ngi-link-underline hover:text-[#7A5415]"
+            >
+              <span>Book Consultation</span>
+              <ArrowUpRight size={12} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="ngi-container mt-10">
+          <div className="mx-auto max-w-5xl aspect-[16/10] relative overflow-hidden border border-[#D7C7AE] bg-[#EFE6D6]">
+            <img
+              src={optimizeImageUrl(activePlate.src, 1800, 82)}
+              alt={activePlate.alt}
+              className="w-full h-full object-cover"
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
+            />
+            <div className="pointer-events-none absolute inset-0 ngi-hero-bottom-scrim" />
+            <div className="absolute inset-x-0 bottom-0 p-6 md:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[#F7F4EF]">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#F7F4EF]/90 mb-1.5">
+                  Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}
+                </div>
+                <div className="font-serif text-2xl sm:text-3xl md:text-4xl font-light text-[#F7F4EF]">
+                  {activePlate.title}
+                </div>
+              </div>
+              <Link
+                to={`/portfolio/${activePlate.slug}`}
+                className="ngi-button-primary gap-3 w-fit border border-[#F7F4EF]/25"
+              >
+                <span>Inspect Project</span>
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       ref={stageRef}
       data-testid="home-hero"
-      className={
-        prefersReducedMotion
-          ? "bg-gradient-to-b from-[#FFFFFF] via-[#FCFBF8] to-[#EFE6D6] pt-24 pb-16"
-          : "relative h-[185vh] bg-gradient-to-b from-[#FFFFFF] via-[#FCFBF8] to-[#EFE6D6]"
-      }
+      className="relative h-[185vh] bg-gradient-to-b from-[#FFFFFF] via-[#FCFBF8] to-[#EFE6D6]"
     >
-      <div
-        className={
-          prefersReducedMotion
-            ? "relative"
-            : "sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col justify-between"
-        }
-      >
+      <div className="sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col justify-between">
         {/* Scroll-expanding architectural plate */}
         <motion.div
-          style={prefersReducedMotion ? undefined : { clipPath: plateClip }}
-          className={
-            prefersReducedMotion
-              ? "mx-auto max-w-4xl aspect-[16/10] relative overflow-hidden border border-[#D7C7AE] bg-[#FFFFFF] p-2"
-              : "absolute inset-0 z-10 overflow-hidden will-change-[clip-path]"
-          }
+          style={{ clipPath: plateClip }}
+          className="absolute inset-0 z-10 overflow-hidden will-change-[clip-path]"
         >
           <motion.div
-            style={prefersReducedMotion ? undefined : { scale: imgScale }}
+            style={{ scale: imgScale }}
             className="relative w-full h-full will-change-transform bg-[#EFE6D6]"
           >
             <AnimatePresence mode="sync">
@@ -212,13 +266,9 @@ const MonographHero = memo(function MonographHero() {
                 key={activePlate.src}
                 src={optimizeImageUrl(activePlate.src, 1920, 82)}
                 alt={activePlate.alt}
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 0, clipPath: "inset(6% 0% 0% 0%)", scale: 1.04 }
-                }
+                initial={{ opacity: 0, clipPath: "inset(6% 0% 0% 0%)", scale: 1.04 }}
                 animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+                exit={{ opacity: 0 }}
                 transition={{
                   opacity: { duration: 0.9, ease: EASING.SUBTLE },
                   clipPath: { duration: 1.0, ease: EASING.ARCHITECTURAL },
@@ -232,14 +282,14 @@ const MonographHero = memo(function MonographHero() {
             </AnimatePresence>
 
             <motion.div
-              style={prefersReducedMotion ? { opacity: 1 } : { opacity: scrimOpacity }}
+              style={{ opacity: scrimOpacity }}
               className="pointer-events-none absolute inset-0 ngi-hero-bottom-scrim"
             />
           </motion.div>
 
           {/* Revealed Full-Bleed Caption */}
           <motion.div
-            style={prefersReducedMotion ? { opacity: 1 } : { opacity: overlayCaptionOpacity }}
+            style={{ opacity: overlayCaptionOpacity }}
             className="absolute inset-x-0 bottom-0 z-20 ngi-container pb-10 md:pb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-[#F7F4EF]"
           >
             <div>
@@ -262,86 +312,108 @@ const MonographHero = memo(function MonographHero() {
 
         {/* Top Sunlit Alabaster Typography */}
         <motion.div
-          style={prefersReducedMotion ? undefined : { y: headerY, opacity: headerOpacity }}
-          className="relative z-20 ngi-container pt-24 md:pt-28 text-center pointer-events-none"
+          style={{ y: headerY, opacity: headerOpacity }}
+          className="relative z-20 w-full ngi-container pt-24 md:pt-24 lg:pt-28 text-center pointer-events-none"
         >
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
-            className="ngi-overline mb-3 md:mb-4 flex items-center justify-center text-[#9A7438]"
+            className="ngi-overline mb-2.5 md:mb-3.5 inline-flex items-center justify-center whitespace-nowrap !text-[9.5px] sm:!text-[11px] !tracking-[0.16em] sm:!tracking-[0.24em]"
           >
-            <ArchitecturalRule immediate />
+            <ArchitecturalRule immediate className="!w-6 sm:!w-10 !mr-2.5 sm:!mr-3.5 shrink-0" />
             <span>Interior Architecture &middot; Bengaluru</span>
           </motion.div>
 
-          <h1 className="font-serif text-[#241E18] text-[2.25rem] sm:text-5xl md:text-6xl lg:text-[4.65rem] font-light tracking-tight leading-[1.01] max-w-4xl mx-auto">
+          <h1 className="font-serif text-[#241E18] text-[2rem] sm:text-[2.75rem] md:text-[3.5rem] lg:text-[4.25rem] font-light tracking-tight leading-[1.03] max-w-4xl mx-auto">
             <RevealText text="Spaces shaped by" immediate delay={0.08} />{" "}
             <em className="text-[#7A5415] font-normal">
               <RevealText text="light, stone," immediate delay={0.22} />
             </em>{" "}
             <RevealText text="and quiet restraint." immediate delay={0.34} />
           </h1>
+
+          {/* Mobile & Tablet quick actions so primary CTAs remain accessible above the fold */}
+          <div className="mt-5 flex lg:hidden items-center justify-center gap-6 pointer-events-auto">
+            <Link
+              to="/portfolio"
+              className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline py-2 whitespace-nowrap"
+            >
+              <span>View Work</span>
+              <ArrowUpRight size={12} />
+            </Link>
+            <Link
+              to="/consultation"
+              className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#241E18] ngi-link-underline py-2 whitespace-nowrap"
+            >
+              <span>Book Consultation</span>
+              <ArrowUpRight size={12} />
+            </Link>
+          </div>
         </motion.div>
 
         {/* Flanking Architectural Coordinates & Dark Gold Actions */}
-        {!prefersReducedMotion && (
-          <div className="relative z-20 ngi-container pb-10 md:pb-14 flex items-end justify-between pointer-events-none">
-            <motion.div
-              style={{ x: leftCoordX, opacity: coordOpacity }}
-              className="hidden md:block text-left space-y-2.5 max-w-[200px] pointer-events-auto"
+        <div className="relative z-20 w-full ngi-container pb-10 md:pb-12 flex items-end justify-between pointer-events-none">
+          <motion.div
+            style={{ x: leftCoordX, opacity: coordOpacity }}
+            className="hidden lg:block text-left space-y-2.5 max-w-[205px] pointer-events-auto"
+          >
+            <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6E604F]">
+              12.97° N &middot; 77.59° E
+            </div>
+            <div className="h-px w-12 bg-[#8C713B]" />
+            <p className="text-xs leading-relaxed text-[#5E4F3D]">
+              Residences, workplaces &amp; hospitality across India.
+            </p>
+            <Link
+              to="/portfolio"
+              data-testid="hero-secondary-cta"
+              className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline hover:text-[#241E18] pt-1 whitespace-nowrap"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7A6A56]">
-                12.97° N &middot; 77.59° E
-              </div>
-              <div className="h-px w-12 bg-[#C8A46A]" />
-              <p className="text-xs leading-relaxed text-[#5E4F3D]">
-                Residences, workplaces &amp; hospitality across India.
-              </p>
-              <Link
-                to="/portfolio"
-                data-testid="hero-secondary-cta"
-                className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline hover:text-[#241E18] pt-1"
-              >
-                <span>View Work</span>
-                <ArrowUpRight size={12} />
-              </Link>
-            </motion.div>
+              <span>View Work</span>
+              <ArrowUpRight size={12} />
+            </Link>
+          </motion.div>
 
-            <motion.div
-              style={{ x: rightCoordX, opacity: coordOpacity }}
-              className="hidden md:flex flex-col items-end text-right space-y-2.5 pointer-events-auto"
-            >
-              <div className="flex items-center gap-2">
-                {HERO_PLATES.map((pl, i) => (
-                  <button
-                    key={pl.slug}
-                    type="button"
-                    onClick={() => setPlateIdx(i)}
-                    aria-label={`Show plate ${i + 1}: ${pl.title}`}
-                    className={`h-[2px] transition-all duration-300 ${
-                      plateIdx === i ? "w-7 bg-[#7A5415]" : "w-3.5 bg-[#D7C7AE] hover:bg-[#9A7438]"
+          <motion.div
+            style={{ x: rightCoordX, opacity: coordOpacity }}
+            className="hidden lg:flex flex-col items-end text-right space-y-2 pointer-events-auto ml-auto"
+          >
+            <div className="flex items-center gap-1.5">
+              {HERO_PLATES.map((pl, i) => (
+                <button
+                  key={pl.slug}
+                  type="button"
+                  onClick={() => setPlateIdx(i)}
+                  aria-label={`Show plate ${i + 1}: ${pl.title}`}
+                  className="py-3 px-0.5 flex items-center focus-visible:outline-none group"
+                >
+                  <span
+                    className={`block h-[2px] transition-all duration-300 ${
+                      plateIdx === i
+                        ? "w-7 bg-[#7A5415]"
+                        : "w-3.5 bg-[#D7C7AE] group-hover:bg-[#735929]"
                     }`}
                   />
-                ))}
-              </div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7A6A56]">
-                Est. 2013 &middot; Plate 0{plateIdx + 1}/0{HERO_PLATES.length}
-              </div>
-              <Link
-                to="/consultation"
-                data-testid="hero-primary-cta"
-                className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline hover:text-[#241E18]"
-              >
-                <span>Book Consultation</span>
-                <ArrowUpRight size={12} />
-              </Link>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-[#9A7438] pt-1">
-                Scroll to expand &darr;
-              </div>
-            </motion.div>
-          </div>
-        )}
+                </button>
+              ))}
+            </div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6E604F]">
+              Est. 2013 &middot; Plate 0{plateIdx + 1}/0{HERO_PLATES.length}
+            </div>
+            <Link
+              to="/consultation"
+              data-testid="hero-primary-cta"
+              className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline hover:text-[#241E18]"
+            >
+              <span>Book Consultation</span>
+              <ArrowUpRight size={12} />
+            </Link>
+            <div className="text-[10px] uppercase tracking-[0.22em] text-[#735929] pt-1">
+              Scroll to expand &darr;
+            </div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -386,11 +458,11 @@ const StudioStatement = memo(function StudioStatement() {
         </FadeIn>
       </div>
 
-      {/* Edge-to-edge kinetic studio geography strip */}
+      {/* Edge-to-edge kinetic studio geography strip (duplicated twice per half for seamless 1920px+ loop) */}
       <div className="border-y border-[#D7C7AE] bg-[#EFE6D6] py-4 overflow-hidden select-none">
         <div className="ngi-marquee text-[11px] font-semibold tracking-[0.28em] uppercase text-[#5E4F3D]">
-          {[0, 1].map((dup) => (
-            <div key={dup} className="flex items-center">
+          {[0, 1, 2, 3].map((dup) => (
+            <div key={dup} className="flex items-center shrink-0">
               {CITIES.map((city) => (
                 <span key={`${dup}-${city}`} className="inline-flex items-center">
                   <span className="px-8">{city}</span>
@@ -406,7 +478,132 @@ const StudioStatement = memo(function StudioStatement() {
 });
 
 /* -------------------------------------------------------------------------- */
-/* CURATED EXHIBITION OF SELECTED WORKS (MUSEUM MATS + OVERLAPPING SPREADS)   */
+/* REUSABLE SELECTED WORK ITEM (CONSISTENT PLACARD ACROSS EDITORIAL SLOTS)    */
+/* -------------------------------------------------------------------------- */
+const SelectedWorkItem = memo(function SelectedWorkItem({
+  project,
+  index,
+  variant = "portrait",
+  className = "",
+}) {
+  if (!project) return null;
+
+  const num = String(index + 1).padStart(2, "0");
+  const href = `/portfolio/${project.slug}`;
+
+  if (variant === "lead") {
+    return (
+      <div className={`mb-24 md:mb-32 ${className}`}>
+        <Link
+          to={href}
+          className="group grid grid-cols-1 lg:grid-cols-12 items-center gap-y-6 lg:gap-y-0 lg:gap-x-8"
+          data-testid={`featured-project-${project.slug}`}
+        >
+          <div className="lg:col-start-1 lg:col-end-9 lg:row-start-1">
+            <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
+              <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] relative">
+                <ParallaxImage
+                  src={optimizeImageUrl(project.cover_image, 1500, 82)}
+                  alt={`${project.title} — ${project.location}`}
+                  className="w-full h-full"
+                />
+              </ArchitecturalMask>
+            </div>
+          </div>
+
+          <FadeIn
+            delay={0.08}
+            y={12}
+            className="lg:col-start-8 lg:col-end-13 lg:row-start-1 relative z-10 bg-[#FFFFFF] lg:p-10 p-6 border border-[#D7C7AE]"
+          >
+            <div className="ngi-page-label text-[#735929]">
+              {num} &middot; {project.category} &middot; {project.location}
+            </div>
+            <h3 className="mt-3 font-serif text-3xl md:text-5xl font-light leading-[1.08] text-[#241E18] group-hover:text-[#7A5415] transition-colors">
+              {project.title}
+            </h3>
+            {project.overview && (
+              <p className="mt-4 text-sm md:text-base text-[#5E4F3D] leading-relaxed">
+                {project.overview}
+              </p>
+            )}
+            <div className="mt-6 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] ngi-link-underline">
+              <span>Explore Project</span>
+              <ArrowUpRight
+                size={15}
+                className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </div>
+          </FadeIn>
+        </Link>
+      </div>
+    );
+  }
+
+  const isLandscape = variant === "landscape";
+  const aspectClass = isLandscape ? "aspect-[16/11]" : "aspect-[4/5]";
+  const imageWidth = isLandscape ? 1150 : 1000;
+
+  return (
+    <div className={className}>
+      <Link
+        to={href}
+        className="group block"
+        data-testid={`featured-project-${project.slug}`}
+      >
+        <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
+          <ArchitecturalMask
+            delay={isLandscape ? 0.1 : 0}
+            className={`${aspectClass} bg-[#EFE6D6] relative`}
+          >
+            <div className="ngi-image-zoom relative w-full h-full">
+              <img
+                src={optimizeImageUrl(project.cover_image, imageWidth, 82)}
+                alt={`${project.title} — ${project.location}`}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          </ArchitecturalMask>
+        </div>
+
+        <FadeIn delay={isLandscape ? 0.12 : 0.06} className="mt-6 space-y-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="ngi-page-label text-[#735929]">
+              {num} &middot; {project.category} &middot; {project.location}
+            </span>
+            <ArrowUpRight
+              size={17}
+              className="shrink-0 text-[#735929] group-hover:text-[#7A5415] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-300"
+            />
+          </div>
+
+          <h3 className="font-serif text-2xl md:text-3xl font-light leading-[1.12] text-[#241E18] group-hover:text-[#7A5415] transition-colors">
+            {project.title}
+          </h3>
+
+          {project.overview && (
+            <p className="text-sm text-[#5E4F3D] leading-relaxed max-w-[44ch]">
+              {project.overview}
+            </p>
+          )}
+
+          <div className="pt-1 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] ngi-link-underline">
+            <span>Explore Project</span>
+            <ArrowUpRight
+              size={13}
+              className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
+          </div>
+        </FadeIn>
+      </Link>
+    </div>
+  );
+});
+
+/* -------------------------------------------------------------------------- */
+/* CURATED EXHIBITION OF SELECTED WORKS                                       */
 /* -------------------------------------------------------------------------- */
 const SelectedWorks = memo(function SelectedWorks({ projects }) {
   const items = (projects.length ? projects : FEATURED_FALLBACK).slice(0, 3);
@@ -428,128 +625,25 @@ const SelectedWorks = memo(function SelectedWorks({ projects }) {
             to="/portfolio"
             className="ngi-link-underline text-[11px] font-semibold tracking-[0.22em] uppercase text-[#7A5415] hover:text-[#241E18] shrink-0"
           >
-            View complete exhibition &rarr;
+            View all work &rarr;
           </Link>
         </FadeIn>
 
-        {/* Plate 01 — Museum Mat Panoramic Lead with Overlapping Edge Card */}
-        {first && (
-          <div className="mb-24 md:mb-32">
-            <Link
-              to={`/portfolio/${first.slug}`}
-              className="group grid grid-cols-1 lg:grid-cols-12 items-center gap-8"
-              data-testid={`featured-project-${first.slug}`}
-            >
-              <div className="lg:col-span-8">
-                <CursorTiltFrame intensity={6}>
-                  <div className="ngi-gallery-frame">
-                    <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] relative">
-                      <ParallaxImage
-                        src={optimizeImageUrl(first.cover_image, 1500, 82)}
-                        alt={first.title}
-                        className="w-full h-full"
-                      />
-                    </ArchitecturalMask>
-                  </div>
-                </CursorTiltFrame>
-              </div>
+        <SelectedWorkItem project={first} index={0} variant="lead" />
 
-              <FadeIn delay={0.1} className="lg:col-span-5 lg:-ml-24 relative z-10 bg-[#FFFFFF] lg:p-10 p-6 border border-[#D7C7AE] shadow-[0_18px_42px_rgba(36,30,24,0.06)]">
-                <div className="ngi-page-label text-[#7A5415]">
-                  01 &middot; {first.category} &middot; {first.location}
-                </div>
-                <h3 className="mt-3 font-serif text-3xl md:text-5xl font-light leading-[1.08] text-[#241E18] group-hover:text-[#7A5415] transition-colors">
-                  {first.title}
-                </h3>
-                {first.overview && (
-                  <p className="mt-4 text-sm md:text-base text-[#5E4F3D] leading-relaxed">
-                    {first.overview}
-                  </p>
-                )}
-                <div className="mt-6 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] ngi-link-underline">
-                  <span>Explore case study</span>
-                  <ArrowUpRight size={15} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </div>
-              </FadeIn>
-            </Link>
-          </div>
-        )}
-
-        {/* Plates 02 & 03 — Contrasting Proportions & Museum Mat Borders */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 items-start">
-          {second && (
-            <div className="md:col-span-5">
-              <Link to={`/portfolio/${second.slug}`} className="group block" data-testid={`featured-project-${second.slug}`}>
-                <div className="ngi-gallery-frame">
-                  <ArchitecturalMask className="aspect-[4/5] bg-[#EFE6D6] relative">
-                    <div className="ngi-image-zoom relative w-full h-full">
-                      <img
-                        src={optimizeImageUrl(second.cover_image, 1000, 82)}
-                        alt={second.title}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#241E18]/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end justify-between p-5">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white">
-                          Inspect Project
-                        </span>
-                        <ArrowUpRight size={15} className="text-[#E4C991]" />
-                      </div>
-                    </div>
-                  </ArchitecturalMask>
-                </div>
-                <FadeIn delay={0.08} className="mt-5 flex items-start justify-between gap-4">
-                  <div>
-                    <div className="ngi-page-label text-[#9A7438]">
-                      02 &middot; {second.category} &middot; {second.location}
-                    </div>
-                    <h3 className="mt-2 font-serif text-2xl md:text-3xl font-light text-[#241E18] group-hover:text-[#7A5415] transition-colors">
-                      {second.title}
-                    </h3>
-                  </div>
-                  <ArrowUpRight size={18} className="mt-2 shrink-0 text-[#9A7438] group-hover:text-[#7A5415] transition-colors" />
-                </FadeIn>
-              </Link>
-            </div>
-          )}
-
-          {third && (
-            <div className="md:col-span-6 md:col-start-7 md:mt-24">
-              <Link to={`/portfolio/${third.slug}`} className="group block" data-testid={`featured-project-${third.slug}`}>
-                <div className="ngi-gallery-frame">
-                  <ArchitecturalMask delay={0.12} className="aspect-[16/11] bg-[#EFE6D6] relative">
-                    <div className="ngi-image-zoom relative w-full h-full">
-                      <img
-                        src={optimizeImageUrl(third.cover_image, 1100, 82)}
-                        alt={third.title}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#241E18]/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end justify-between p-5">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white">
-                          Inspect Project
-                        </span>
-                        <ArrowUpRight size={15} className="text-[#E4C991]" />
-                      </div>
-                    </div>
-                  </ArchitecturalMask>
-                </div>
-                <FadeIn delay={0.14} className="mt-5 flex items-start justify-between gap-4">
-                  <div>
-                    <div className="ngi-page-label text-[#9A7438]">
-                      03 &middot; {third.category} &middot; {third.location}
-                    </div>
-                    <h3 className="mt-2 font-serif text-2xl md:text-3xl font-light text-[#241E18] group-hover:text-[#7A5415] transition-colors">
-                      {third.title}
-                    </h3>
-                  </div>
-                  <ArrowUpRight size={18} className="mt-2 shrink-0 text-[#9A7438] group-hover:text-[#7A5415] transition-colors" />
-                </FadeIn>
-              </Link>
-            </div>
-          )}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-y-16 md:gap-x-12 items-start">
+          <SelectedWorkItem
+            project={second}
+            index={1}
+            variant="portrait"
+            className="md:col-span-5"
+          />
+          <SelectedWorkItem
+            project={third}
+            index={2}
+            variant="landscape"
+            className="md:col-span-6 md:col-start-7 md:mt-20 lg:mt-24"
+          />
         </div>
       </div>
     </section>
@@ -573,7 +667,7 @@ const AtelierIndex = memo(function AtelierIndex() {
               <ArchitecturalRule />Practice Scope
             </div>
             <h2 className="font-serif text-3xl md:text-5xl font-light tracking-tight text-[#241E18]">
-              <RevealText text="Four core disciplines, one team." />
+              <RevealText text="Four core disciplines, one studio." />
             </h2>
           </div>
           <Link
@@ -585,7 +679,7 @@ const AtelierIndex = memo(function AtelierIndex() {
         </FadeIn>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7 divide-y divide-[#D7C7AE] border-y border-[#D7C7AE] bg-[#FCFBF8]/65 px-5 md:px-7">
+          <div className="lg:col-span-7 divide-y divide-[#D7C7AE] border-y border-[#D7C7AE]">
             {ATELIER_DISCIPLINES.map((item, idx) => {
               const isActive = hovered === idx;
               return (
@@ -595,13 +689,13 @@ const AtelierIndex = memo(function AtelierIndex() {
                   onMouseEnter={() => setHovered(idx)}
                   onFocus={() => setHovered(idx)}
                   className={`group py-7 md:py-8 flex items-center justify-between gap-6 transition-opacity duration-300 ${
-                    isActive ? "opacity-100" : "opacity-55 hover:opacity-100"
+                    isActive ? "opacity-100" : "opacity-65 hover:opacity-100"
                   }`}
                 >
-                  <div className="flex items-baseline gap-6 md:gap-8 transition-transform duration-500 ease-out group-hover:translate-x-3">
+                  <div className="flex items-baseline gap-6 md:gap-8 transition-transform duration-500 ease-out group-hover:translate-x-2">
                     <span
                       className={`font-serif text-xl font-medium shrink-0 transition-colors ${
-                        isActive ? "text-[#7A5415]" : "text-[#9A7438]"
+                        isActive ? "text-[#7A5415]" : "text-[#735929]"
                       }`}
                     >
                       {item.code}
@@ -616,7 +710,7 @@ const AtelierIndex = memo(function AtelierIndex() {
                   <ArrowUpRight
                     size={22}
                     className={`shrink-0 transition-all duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 ${
-                      isActive ? "text-[#7A5415]" : "text-[#9A7438]"
+                      isActive ? "text-[#7A5415]" : "text-[#735929]"
                     }`}
                   />
                 </Link>
@@ -625,7 +719,7 @@ const AtelierIndex = memo(function AtelierIndex() {
           </div>
 
           <div className="hidden lg:block lg:col-span-5">
-            <div className="ngi-gallery-frame">
+            <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
               <div className="aspect-[4/5] relative overflow-hidden bg-[#EFE6D6]">
                 <AnimatePresence mode="wait">
                   <motion.img
@@ -645,12 +739,12 @@ const AtelierIndex = memo(function AtelierIndex() {
                     decoding="async"
                   />
                 </AnimatePresence>
-                <div className="absolute inset-0 bg-gradient-to-t from-[#241E18]/65 via-transparent to-transparent pointer-events-none" />
-                <div className="absolute bottom-5 left-5 right-5 flex items-baseline justify-between text-white">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10100F]/80 via-[#10100F]/25 to-transparent pointer-events-none" />
+                <div className="absolute bottom-5 left-5 right-5 flex items-baseline justify-between gap-4 text-white">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#E4C991]">
                     {active.code} &middot; Discipline
                   </span>
-                  <span className="font-serif text-xl font-light">{active.title}</span>
+                  <span className="font-serif text-xl font-light text-right">{active.title}</span>
                 </div>
               </div>
             </div>
@@ -667,14 +761,38 @@ const AtelierIndex = memo(function AtelierIndex() {
 const MaterialsLightStudy = memo(function MaterialsLightStudy() {
   const [selected, setSelected] = useState(0);
   const [lightMode, setLightMode] = useState("daylight");
+  const tabRefs = useRef([]);
   const prefersReducedMotion = useReducedMotion();
   const active = MATERIAL_STUDIES[selected];
+
+  const handleTabKeyDown = (e, idx) => {
+    let nextIdx = null;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      nextIdx = (idx + 1) % MATERIAL_STUDIES.length;
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      nextIdx = (idx - 1 + MATERIAL_STUDIES.length) % MATERIAL_STUDIES.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = MATERIAL_STUDIES.length - 1;
+    }
+    if (nextIdx !== null) {
+      e.preventDefault();
+      setSelected(nextIdx);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
 
   return (
     <section className="bg-[#FFFFFF] border-b border-[#D7C7AE]" data-testid="home-materials">
       <div className="ngi-container py-20 md:py-28 lg:py-32 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-        <div className="lg:col-span-6 order-2 lg:order-1">
-          <div className="ngi-gallery-frame">
+        <div
+          id={`material-panel-${active.id}`}
+          role="tabpanel"
+          aria-labelledby={`material-tab-${active.id}`}
+          className="lg:col-span-6 order-2 lg:order-1"
+        >
+          <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
             <ArchitecturalMask className="bg-[#EFE6D6]">
               <div className="relative aspect-[5/4] overflow-hidden">
                 <AnimatePresence mode="wait">
@@ -707,7 +825,7 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                   className="pointer-events-none absolute inset-0 transition-opacity duration-700"
                   style={{
                     opacity: lightMode === "evening" ? 0.3 : 0,
-                    background: "radial-gradient(circle at 65% 35%, rgba(200,164,106,0.65), rgba(36,30,24,0.75))",
+                    background: "radial-gradient(circle at 65% 35%, rgba(200,164,106,0.65), rgba(16,16,15,0.75))",
                     mixBlendMode: "multiply",
                   }}
                 />
@@ -718,7 +836,7 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                     onClick={() => setLightMode("daylight")}
                     aria-pressed={lightMode === "daylight"}
                     data-testid="light-toggle-daylight"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors rounded-[2px] ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors rounded-[2px] ${
                       lightMode === "daylight" ? "bg-[#7A5415] text-white" : "text-[#5E4F3D] hover:text-[#241E18]"
                     }`}
                   >
@@ -730,8 +848,8 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                     onClick={() => setLightMode("evening")}
                     aria-pressed={lightMode === "evening"}
                     data-testid="light-toggle-evening"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors rounded-[2px] ${
-                      lightMode === "evening" ? "bg-[#C8A46A] text-[#241E18]" : "text-[#5E4F3D] hover:text-[#241E18]"
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors rounded-[2px] ${
+                      lightMode === "evening" ? "bg-[#C8A46A] text-[#10100F]" : "text-[#5E4F3D] hover:text-[#241E18]"
                     }`}
                   >
                     <Moon size={12} />
@@ -739,7 +857,7 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                   </button>
                 </div>
 
-                <div className="absolute inset-0 bg-gradient-to-t from-[#241E18]/65 via-transparent to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10100F]/82 via-[#10100F]/25 to-transparent pointer-events-none" />
                 <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
                   <div>
                     <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#E4C991]">
@@ -775,18 +893,25 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
               return (
                 <button
                   key={mat.id}
+                  id={`material-tab-${mat.id}`}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
+                  aria-controls={`material-panel-${mat.id}`}
+                  tabIndex={isSelected ? 0 : -1}
                   onClick={() => setSelected(idx)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   data-testid={`material-tab-${mat.id}`}
                   className={`w-full text-left py-4 transition-colors duration-300 flex items-start justify-between gap-4 ${
-                    isSelected ? "text-[#241E18]" : "text-[#7A6A56] hover:text-[#241E18]"
+                    isSelected ? "text-[#241E18]" : "text-[#6E604F] hover:text-[#241E18]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center gap-3">
-                      <span className={`font-serif text-lg font-medium ${isSelected ? "text-[#7A5415]" : "text-[#9A7438]"}`}>
+                      <span className={`font-serif text-lg font-medium ${isSelected ? "text-[#7A5415]" : "text-[#735929]"}`}>
                         {mat.code}
                       </span>
                       <span className="font-serif text-xl md:text-2xl font-light">{mat.name}</span>
@@ -804,7 +929,7 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                   </div>
                   <span
                     className={`text-[10px] font-semibold uppercase tracking-[0.18em] shrink-0 pt-1 ${
-                      isSelected ? "text-[#7A5415]" : "text-[#9A7438]"
+                      isSelected ? "text-[#7A5415]" : "text-[#735929]"
                     }`}
                   >
                     {isSelected ? "Active" : "Inspect"}
@@ -820,7 +945,7 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
 });
 
 /* -------------------------------------------------------------------------- */
-/* CLIENT VOICE STAGE + DARK GOLD STATEMENT CONTACT INVITATION                */
+/* CLIENT VOICE STAGE + STATEMENT CONTACT INVITATION                          */
 /* -------------------------------------------------------------------------- */
 const ClientVoiceStage = memo(function ClientVoiceStage() {
   const [idx, setIdx] = useState(0);
@@ -834,25 +959,26 @@ const ClientVoiceStage = memo(function ClientVoiceStage() {
     <section className="bg-[#F5EFE6] border-b border-[#D7C7AE]" data-testid="home-testimonials">
       <div className="ngi-container py-20 md:py-28 lg:py-32 max-w-5xl">
         <div className="flex items-center justify-between gap-4 mb-10">
-          <div className="ngi-overline">
-            <ArchitecturalRule />In Their Words &middot; 0{idx + 1} / 0{CLIENT_VOICES.length}
+          <div className="ngi-overline inline-flex items-center whitespace-nowrap !text-[10px] sm:!text-[11px] !tracking-[0.18em] sm:!tracking-[0.24em]">
+            <ArchitecturalRule className="!w-6 sm:!w-10 !mr-2.5 sm:!mr-3.5 shrink-0" />
+            <span>In Their Words &middot; 0{idx + 1} / 0{CLIENT_VOICES.length}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={prev}
               aria-label="Previous client quote"
-              className="w-9 h-9 border border-[#D7C7AE] bg-[#FFFFFF] hover:border-[#7A5415] hover:text-[#7A5415] flex items-center justify-center rounded-[2px] transition-colors"
+              className="w-11 h-11 border border-[#D7C7AE] bg-[#FFFFFF] hover:border-[#7A5415] hover:text-[#7A5415] flex items-center justify-center rounded-[2px] transition-colors"
             >
-              <ChevronLeft size={15} />
+              <ChevronLeft size={16} />
             </button>
             <button
               type="button"
               onClick={next}
               aria-label="Next client quote"
-              className="w-9 h-9 border border-[#D7C7AE] bg-[#FFFFFF] hover:border-[#7A5415] hover:text-[#7A5415] flex items-center justify-center rounded-[2px] transition-colors"
+              className="w-11 h-11 border border-[#D7C7AE] bg-[#FFFFFF] hover:border-[#7A5415] hover:text-[#7A5415] flex items-center justify-center rounded-[2px] transition-colors"
             >
-              <ChevronRight size={15} />
+              <ChevronRight size={16} />
             </button>
           </div>
         </div>
@@ -871,7 +997,7 @@ const ClientVoiceStage = memo(function ClientVoiceStage() {
             <div className="mt-8 pt-6 border-t border-[#D7C7AE] flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-semibold text-[#241E18]">{current.author}</div>
-                <div className="text-xs text-[#6E604F] mt-0.5">{current.context}</div>
+                <div className="text-xs text-[#5E4F3D] mt-0.5">{current.context}</div>
               </div>
               <Link
                 to={`/portfolio/${current.slug}`}
@@ -890,9 +1016,9 @@ const ClientVoiceStage = memo(function ClientVoiceStage() {
 
 const ContactInvitation = memo(function ContactInvitation() {
   return (
-    <section className="bg-[#FFFFFF] py-24 md:py-32" data-testid="home-cta">
+    <section className="bg-[#FFFFFF] py-20 md:py-28 lg:py-32" data-testid="home-cta">
       <div className="ngi-container">
-        <div className="border border-[#D7C7AE] bg-[#FCFBF8] p-8 sm:p-12 md:p-16 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
+        <div className="border-t border-[#D7C7AE] pt-14 md:pt-20 flex flex-col lg:flex-row lg:items-end justify-between gap-10">
           <FadeIn className="max-w-2xl">
             <div className="ngi-overline mb-5">
               <ArchitecturalRule />Enquiries
@@ -901,7 +1027,7 @@ const ContactInvitation = memo(function ContactInvitation() {
               <RevealText text="Have a residence or commercial space in mind?" />
             </h2>
             <p className="mt-5 ngi-page-body max-w-lg">
-              Schedule a ninety-minute consultation in our Bengaluru studio or begin with a short project note.
+              Schedule a ninety-minute consultation at our Bengaluru studio or begin with a brief project note.
             </p>
           </FadeIn>
 

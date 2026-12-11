@@ -6,35 +6,65 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import logging
+from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 import bcrypt
 import jwt
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional, Annotated
+from typing import List, Optional
 
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, Field, ConfigDict, EmailStr, BeforeValidator
-from bson import ObjectId
+from pydantic import BaseModel, Field, EmailStr
 from pymongo.errors import ConfigurationError
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 # ---------- DB ----------
-mongo_url = os.environ.get("MONGO_URL", "mongodb://127.0.0.1:27017").strip()
-try:
-    client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=2000)
-except ConfigurationError as exc:
-    logging.warning("Invalid MONGO_URL (%s); falling back to local MongoDB", exc)
-    client = AsyncIOMotorClient("mongodb://127.0.0.1:27017", serverSelectionTimeoutMS=2000)
-db = client[os.environ.get("DB_NAME", "nextgen_interiors")]
+mongo_url = os.environ.get("MONGO_URL", "").strip()
+db_init_error: Optional[str] = None
+client: Optional[AsyncIOMotorClient] = None
+db = None
+
+if not mongo_url:
+    db_init_error = "MONGO_URL environment variable is not configured."
+    logger.error(db_init_error)
+else:
+    parsed_host = urlparse(mongo_url).hostname or "<unknown-host>"
+    try:
+        client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
+        db = client[os.environ.get("DB_NAME", "nextgen_interiors")]
+    except ConfigurationError as exc:
+        db_init_error = f"MongoDB DNS/configuration failed for host '{parsed_host}': {exc}"
+        logger.error(db_init_error)
+
+
+def get_db():
+    if db is None:
+        raise HTTPException(
+            status_code=503,
+            detail=db_init_error or "Database connection is not initialized.",
+        )
+    return db
+
 
 # ---------- Auth helpers ----------
 JWT_ALGORITHM = "HS256"
+IS_HTTPS_COOKIE = (
+    os.environ.get("COOKIE_SECURE", "").lower() == "true"
+    or os.environ.get("ENVIRONMENT", "").lower() == "production"
+    or bool(os.environ.get("RENDER"))
+)
 
 
 def get_jwt_secret() -> str:
-    return os.environ["JWT_SECRET"]
+    secret = os.environ.get("JWT_SECRET", "").strip()
+    if len(secret) < 32:
+        raise RuntimeError("JWT_SECRET must be configured with at least 32 characters.")
+    return secret
 
 
 def hash_password(password: str) -> str:
@@ -72,9 +102,12 @@ async def get_current_user(request: Request) -> dict:
         payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         if payload.get("type") != "access":
             raise HTTPException(status_code=401, detail="Invalid token type")
-        user = await db.users.find_one({"id": payload["sub"]})
+        active_db = get_db()
+        user = await active_db.users.find_one({"id": payload["sub"]})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
+        if user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="Admin access required")
         user.pop("password_hash", None)
         user.pop("_id", None)
         return user
@@ -87,19 +120,19 @@ async def get_current_user(request: Request) -> dict:
 # ---------- Models ----------
 class LoginInput(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=1, max_length=256)
 
 
 class LeadCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=2, max_length=160)
     email: EmailStr
-    phone: str
-    project_type: Optional[str] = None
-    budget: Optional[str] = None
-    timeline: Optional[str] = None
-    location: Optional[str] = None
-    message: Optional[str] = None
-    source: Optional[str] = "contact"  # contact | consultation
+    phone: str = Field(..., min_length=7, max_length=40)
+    project_type: Optional[str] = Field(default=None, max_length=120)
+    budget: Optional[str] = Field(default=None, max_length=120)
+    timeline: Optional[str] = Field(default=None, max_length=120)
+    location: Optional[str] = Field(default=None, max_length=160)
+    message: Optional[str] = Field(default=None, max_length=4000)
+    source: Optional[str] = Field(default="contact", max_length=40)  # contact | consultation
 
 
 class Lead(BaseModel):
@@ -122,14 +155,14 @@ class LeadStatusUpdate(BaseModel):
 
 
 class BlogPostCreate(BaseModel):
-    title: str
-    slug: str
-    excerpt: str
-    cover_image: str
-    content: str
-    category: str
-    read_time: Optional[int] = 5
-    author: Optional[str] = "NextGen Studio"
+    title: str = Field(..., min_length=2, max_length=240)
+    slug: str = Field(..., min_length=2, max_length=200)
+    excerpt: str = Field(..., min_length=2, max_length=600)
+    cover_image: str = Field(..., min_length=4, max_length=1000)
+    content: str = Field(..., min_length=2, max_length=50000)
+    category: str = Field(..., min_length=2, max_length=100)
+    read_time: Optional[int] = Field(default=5, ge=1, le=120)
+    author: Optional[str] = Field(default="NextGen Studio", max_length=120)
     published: bool = True
 
 
@@ -161,7 +194,27 @@ class Project(BaseModel):
 
 
 # ---------- App ----------
-app = FastAPI(title="NextGen Interiors API")
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    if db is not None:
+        try:
+            await db.users.create_index("email", unique=True)
+            await db.projects.create_index("slug", unique=True)
+            await db.blog_posts.create_index("slug", unique=True)
+            await db.leads.create_index("created_at")
+            await seed_admin()
+            await seed_data()
+            logger.info("Startup complete")
+        except Exception as exc:
+            logger.warning("Database startup tasks skipped: %s", exc)
+    else:
+        logger.error("Skipping startup tasks: %s", db_init_error)
+    yield
+    if client is not None:
+        client.close()
+
+
+app = FastAPI(title="NextGen Interiors API", lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
 
 
@@ -170,17 +223,37 @@ async def root():
     return {"name": "NextGen Interiors API", "version": "1.0.0"}
 
 
+@api_router.get("/health")
+async def health():
+    if client is None or db is None:
+        raise HTTPException(
+            status_code=503,
+            detail=db_init_error or "Database client not initialized.",
+        )
+    try:
+        await client.admin.command("ping")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unreachable: {type(exc).__name__}")
+    return {"status": "ok", "database": "connected"}
+
+
 # ---------- Auth ----------
 @api_router.post("/auth/login")
 async def login(data: LoginInput, response: Response):
+    active_db = get_db()
     email = data.email.lower().strip()
-    user = await db.users.find_one({"email": email})
+    user = await active_db.users.find_one({"email": email})
     if not user or not verify_password(data.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     token = create_access_token(user["id"], user["email"])
     response.set_cookie(
-        key="access_token", value=token, httponly=True, secure=False,
-        samesite="lax", max_age=8 * 3600, path="/",
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=IS_HTTPS_COOKIE,
+        samesite="none" if IS_HTTPS_COOKIE else "lax",
+        max_age=8 * 3600,
+        path="/",
     )
     return {
         "token": token,
@@ -190,7 +263,12 @@ async def login(data: LoginInput, response: Response):
 
 @api_router.post("/auth/logout")
 async def logout(response: Response, user: dict = Depends(get_current_user)):
-    response.delete_cookie("access_token", path="/")
+    response.delete_cookie(
+        "access_token",
+        path="/",
+        secure=IS_HTTPS_COOKIE,
+        samesite="none" if IS_HTTPS_COOKIE else "lax",
+    )
     return {"success": True}
 
 
@@ -202,20 +280,23 @@ async def me(user: dict = Depends(get_current_user)):
 # ---------- Leads ----------
 @api_router.post("/leads", response_model=Lead)
 async def create_lead(data: LeadCreate):
+    active_db = get_db()
     lead = Lead(**data.model_dump())
-    await db.leads.insert_one(lead.model_dump())
+    await active_db.leads.insert_one(lead.model_dump())
     return lead
 
 
 @api_router.get("/leads", response_model=List[Lead])
 async def list_leads(user: dict = Depends(get_current_user)):
-    cursor = db.leads.find({}, {"_id": 0}).sort("created_at", -1)
+    active_db = get_db()
+    cursor = active_db.leads.find({}, {"_id": 0}).sort("created_at", -1)
     return [Lead(**doc) async for doc in cursor]
 
 
 @api_router.patch("/leads/{lead_id}")
 async def update_lead_status(lead_id: str, payload: LeadStatusUpdate, user: dict = Depends(get_current_user)):
-    result = await db.leads.update_one({"id": lead_id}, {"$set": {"status": payload.status}})
+    active_db = get_db()
+    result = await active_db.leads.update_one({"id": lead_id}, {"$set": {"status": payload.status}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"success": True}
@@ -223,7 +304,8 @@ async def update_lead_status(lead_id: str, payload: LeadStatusUpdate, user: dict
 
 @api_router.delete("/leads/{lead_id}")
 async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
-    result = await db.leads.delete_one({"id": lead_id})
+    active_db = get_db()
+    result = await active_db.leads.delete_one({"id": lead_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"success": True}
@@ -232,22 +314,25 @@ async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
 # ---------- Blog ----------
 @api_router.get("/admin/blog", response_model=List[BlogPost])
 async def admin_list_blog(user: dict = Depends(get_current_user)):
-    cursor = db.blog_posts.find({}, {"_id": 0}).sort("created_at", -1)
+    active_db = get_db()
+    cursor = active_db.blog_posts.find({}, {"_id": 0}).sort("created_at", -1)
     return [BlogPost(**doc) async for doc in cursor]
 
 
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(category: Optional[str] = None):
+    active_db = get_db()
     query = {"published": True}
     if category and category != "all":
         query["category"] = category
-    cursor = db.blog_posts.find(query, {"_id": 0}).sort("created_at", -1)
+    cursor = active_db.blog_posts.find(query, {"_id": 0}).sort("created_at", -1)
     return [BlogPost(**doc) async for doc in cursor]
 
 
 @api_router.get("/blog/{slug}", response_model=BlogPost)
 async def get_blog(slug: str):
-    doc = await db.blog_posts.find_one({"slug": slug}, {"_id": 0})
+    active_db = get_db()
+    doc = await active_db.blog_posts.find_one({"slug": slug, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
     return BlogPost(**doc)
@@ -255,29 +340,35 @@ async def get_blog(slug: str):
 
 @api_router.post("/blog", response_model=BlogPost)
 async def create_blog(data: BlogPostCreate, user: dict = Depends(get_current_user)):
-    existing = await db.blog_posts.find_one({"slug": data.slug})
+    active_db = get_db()
+    existing = await active_db.blog_posts.find_one({"slug": data.slug})
     if existing:
         raise HTTPException(status_code=400, detail="Slug already exists")
     post = BlogPost(**data.model_dump())
-    await db.blog_posts.insert_one(post.model_dump())
+    await active_db.blog_posts.insert_one(post.model_dump())
     return post
 
 
 @api_router.put("/blog/{post_id}", response_model=BlogPost)
 async def update_blog(post_id: str, data: BlogPostCreate, user: dict = Depends(get_current_user)):
-    doc = await db.blog_posts.find_one({"id": post_id}, {"_id": 0})
+    active_db = get_db()
+    doc = await active_db.blog_posts.find_one({"id": post_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Post not found")
+    conflict = await active_db.blog_posts.find_one({"slug": data.slug, "id": {"$ne": post_id}})
+    if conflict:
+        raise HTTPException(status_code=400, detail="Slug already exists")
     update = data.model_dump()
     update["updated_at"] = datetime.now(timezone.utc).isoformat()
-    await db.blog_posts.update_one({"id": post_id}, {"$set": update})
+    await active_db.blog_posts.update_one({"id": post_id}, {"$set": update})
     doc.update(update)
     return BlogPost(**doc)
 
 
 @api_router.delete("/blog/{post_id}")
 async def delete_blog(post_id: str, user: dict = Depends(get_current_user)):
-    result = await db.blog_posts.delete_one({"id": post_id})
+    active_db = get_db()
+    result = await active_db.blog_posts.delete_one({"id": post_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"success": True}
@@ -286,18 +377,20 @@ async def delete_blog(post_id: str, user: dict = Depends(get_current_user)):
 # ---------- Projects ----------
 @api_router.get("/projects", response_model=List[Project])
 async def list_projects(category: Optional[str] = None, featured: Optional[bool] = None):
+    active_db = get_db()
     query = {}
     if category and category != "all":
         query["category"] = category
     if featured is not None:
         query["featured"] = featured
-    cursor = db.projects.find(query, {"_id": 0}).sort("year", -1)
+    cursor = active_db.projects.find(query, {"_id": 0}).sort("year", -1)
     return [Project(**doc) async for doc in cursor]
 
 
 @api_router.get("/projects/{slug}", response_model=Project)
 async def get_project(slug: str):
-    doc = await db.projects.find_one({"slug": slug}, {"_id": 0})
+    active_db = get_db()
+    doc = await active_db.projects.find_one({"slug": slug}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Project not found")
     return Project(**doc)
@@ -326,18 +419,18 @@ app.add_middleware(
         ).split(",")
         if origin.strip()
     ],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
 
 
 # ---------- Seeders ----------
 async def seed_admin():
-    email = os.environ.get("ADMIN_EMAIL", "admin@nextgeninteriors.in").lower()
-    password = os.environ.get("ADMIN_PASSWORD", "NextGen@2025")
+    email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    password = os.environ.get("ADMIN_PASSWORD", "")
+    if not email or not password:
+        logger.warning("ADMIN_EMAIL or ADMIN_PASSWORD not set; skipping admin user seeding.")
+        return
     existing = await db.users.find_one({"email": email})
     if existing is None:
         await db.users.insert_one({
@@ -348,13 +441,13 @@ async def seed_admin():
             "role": "admin",
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
-        logger.info(f"Seeded admin: {email}")
+        logger.info("Seeded admin account")
     elif not verify_password(password, existing.get("password_hash", "")):
         await db.users.update_one(
             {"email": email},
             {"$set": {"password_hash": hash_password(password)}},
         )
-        logger.info(f"Updated admin password: {email}")
+        logger.info("Synchronized admin password from environment")
 
 
 SEED_PROJECTS = [
@@ -583,32 +676,14 @@ SEED_BLOG = [
 
 
 async def seed_data():
+    active_db = get_db()
     for p in SEED_PROJECTS:
-        existing = await db.projects.find_one({"slug": p["slug"]})
+        existing = await active_db.projects.find_one({"slug": p["slug"]})
         if not existing:
             project = Project(**p)
-            await db.projects.insert_one(project.model_dump())
+            await active_db.projects.insert_one(project.model_dump())
     for b in SEED_BLOG:
-        existing = await db.blog_posts.find_one({"slug": b["slug"]})
+        existing = await active_db.blog_posts.find_one({"slug": b["slug"]})
         if not existing:
             post = BlogPost(**b)
-            await db.blog_posts.insert_one(post.model_dump())
-
-
-@app.on_event("startup")
-async def on_startup():
-    try:
-        await db.users.create_index("email", unique=True)
-        await db.projects.create_index("slug", unique=True)
-        await db.blog_posts.create_index("slug", unique=True)
-        await db.leads.create_index("created_at")
-        await seed_admin()
-        await seed_data()
-        logger.info("Startup complete")
-    except Exception as exc:
-        logger.warning("Database startup tasks skipped: %s", exc)
-
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+            await active_db.blog_posts.insert_one(post.model_dump())

@@ -2,7 +2,6 @@ import { memo, useEffect, useRef, useState } from "react";
 import {
   AnimatePresence,
   motion,
-  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -92,15 +91,6 @@ const BlueprintToReality = memo(function BlueprintToReality() {
     mass: 0.25,
   });
 
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const bounded = Math.min(0.995, Math.max(0, latest));
-    const nextStep = Math.min(
-      PROCESS_STEPS.length - 1,
-      Math.max(0, Math.floor(bounded * PROCESS_STEPS.length)),
-    );
-    setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
-  });
-
   useEffect(() => {
     let frameId = 0;
 
@@ -183,10 +173,10 @@ const BlueprintToReality = memo(function BlueprintToReality() {
         <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
           {/* Left Sticky Architectural Print Viewport (Light Museum Mat) */}
           <div className="lg:col-span-7">
-            <div className="lg:sticky lg:top-28">
-              <div className="border border-[#D7C7AE] bg-[#FFFFFF] rounded-[2px] overflow-hidden shadow-[0_18px_46px_rgba(36,30,24,0.06)]">
-                <div className="p-2.5 bg-[#FFFFFF]">
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#EFE6D6]">
+            <div className="lg:sticky lg:top-24">
+              <div className="border border-[#D7C7AE] bg-[#FFFFFF] rounded-[2px] overflow-hidden">
+                <div className="p-2 bg-[#FFFFFF]">
+                  <div className="relative aspect-[16/9] max-h-[38vh] w-full overflow-hidden bg-[#EFE6D6]">
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.img
                         key={activeProcessStep.number}
@@ -225,13 +215,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                       />
                     </svg>
 
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#241E18]/45 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute top-4 left-4 bg-[#FCFBF8]/92 border border-[#D7C7AE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] backdrop-blur-sm">
-                      Stage {activeProcessStep.number} / 0{PROCESS_STEPS.length}
-                    </div>
-                    <div className="absolute top-4 right-4 bg-[#FCFBF8]/92 border border-[#D7C7AE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#241E18] backdrop-blur-sm">
-                      {activeProcessStep.duration}
-                    </div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#10100F]/35 via-transparent to-transparent pointer-events-none" />
                   </div>
                 </div>
 
@@ -244,7 +228,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                 </div>
 
                 {/* Clean caption area below image */}
-                <div className="p-6 md:p-8 bg-[#FFFFFF]" aria-live="polite">
+                <div className="p-5 md:p-6 bg-[#FFFFFF]" aria-live="polite">
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={activeProcessStep.number}
@@ -255,8 +239,8 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-4">
                         <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438]">
-                            {activeProcessStep.eyebrow}
+                          <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#735929]">
+                            Stage {activeProcessStep.number} / 0{PROCESS_STEPS.length} &middot; {activeProcessStep.eyebrow} &middot; {activeProcessStep.duration}
                           </div>
                           <h3 className="mt-2 font-serif text-2xl md:text-3xl font-light text-[#241E18]">
                             {activeProcessStep.title}
@@ -266,14 +250,14 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                           {activeProcessStep.number}
                         </span>
                       </div>
-                      <p className="mt-3 text-sm md:text-base leading-relaxed text-[#5E4F3D] max-w-xl">
+                      <p className="mt-2.5 text-sm leading-relaxed text-[#5E4F3D] max-w-xl">
                         {activeProcessStep.description}
                       </p>
-                      <div className="mt-5 pt-5 border-t border-[#EFE6D6] flex flex-wrap gap-2.5">
+                      <div className="mt-4 pt-4 border-t border-[#EFE6D6] flex flex-wrap gap-2">
                         {activeProcessStep.supportingInfo.map((tag) => (
                           <span
                             key={tag}
-                            className="text-[10px] font-medium tracking-[0.18em] uppercase text-[#5E4F3D] bg-[#FCFBF8] border border-[#D7C7AE] px-3 py-1.5 rounded-[2px]"
+                            className="text-[10px] font-medium tracking-[0.18em] uppercase text-[#5E4F3D] bg-[#FCFBF8] border border-[#D7C7AE] px-3 py-1 rounded-[2px]"
                           >
                             {tag}
                           </span>
@@ -287,7 +271,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
           </div>
 
           {/* Right Scrollable Stage Rail */}
-          <div className="lg:col-span-5 space-y-5 lg:space-y-7">
+          <div className="lg:col-span-5 divide-y divide-[#D7C7AE] border-y border-[#D7C7AE]">
             {PROCESS_STEPS.map((step, index) => {
               const isActive = index === activeStep;
               return (
@@ -296,35 +280,44 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                   ref={(node) => {
                     stepRefs.current[index] = node;
                   }}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isActive}
                   data-step-index={index}
                   onClick={() => scrollToStep(index)}
-                  className={`cursor-pointer border rounded-[2px] p-6 md:p-8 transition-all duration-300 lg:min-h-[240px] flex flex-col justify-between ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      scrollToStep(index);
+                    }
+                  }}
+                  className={`cursor-pointer border-l-2 px-5 py-6 md:px-7 md:py-8 transition-colors duration-300 lg:min-h-[210px] flex flex-col justify-between focus-visible:outline-none ${
                     isActive
-                      ? "border-[#7A5415] bg-[#FFFFFF] shadow-[0_14px_34px_rgba(36,30,24,0.06)]"
-                      : "border-[#D7C7AE] bg-[#FCFBF8]/75 hover:border-[#9A7438]"
+                      ? "border-l-[#7A5415] bg-[#FFFFFF]"
+                      : "border-l-transparent bg-transparent hover:bg-[#FCFBF8]/60"
                   }`}
                   aria-labelledby={`process-step-${step.number}`}
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438]">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#735929]">
                       {step.eyebrow} &middot; {step.duration}
                     </span>
                     <span
                       className={`font-serif text-3xl font-light transition-colors ${
-                        isActive ? "text-[#7A5415]" : "text-[#C8A46A]/65"
+                        isActive ? "text-[#7A5415]" : "text-[#8C713B]"
                       }`}
                     >
                       {step.number}
                     </span>
                   </div>
-                  <div className="mt-6">
+                  <div className="mt-5">
                     <h3
                       id={`process-step-${step.number}`}
                       className="font-serif text-2xl md:text-3xl font-light text-[#241E18]"
                     >
                       {step.title}
                     </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#5E4F3D]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#5E4F3D]">
                       {step.description}
                     </p>
                   </div>
