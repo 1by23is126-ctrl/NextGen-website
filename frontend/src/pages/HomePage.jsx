@@ -496,10 +496,10 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
       <div className={`mb-24 md:mb-32 ${className}`}>
         <Link
           to={href}
-          className="group grid grid-cols-1 lg:grid-cols-12 items-center gap-y-6 lg:gap-y-0 lg:gap-x-8"
+          className="group grid grid-cols-1 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] min-[1200px]:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-center gap-6 lg:gap-8 min-[1200px]:gap-10 xl:gap-12"
           data-testid={`featured-project-${project.slug}`}
         >
-          <div className="lg:col-start-1 lg:col-end-9 lg:row-start-1">
+          <div className="w-full min-w-0">
             <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
               <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] relative">
                 <ParallaxImage
@@ -514,16 +514,16 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
           <FadeIn
             delay={0.08}
             y={12}
-            className="lg:col-start-8 lg:col-end-13 lg:row-start-1 relative z-10 bg-[#FFFFFF] lg:p-10 p-6 border border-[#D7C7AE]"
+            className="w-full min-w-0 bg-[#FFFFFF] p-6 lg:p-8 min-[1200px]:p-9 xl:p-10 border border-[#D7C7AE]"
           >
-            <div className="ngi-page-label text-[#735929]">
+            <div className="ngi-page-label text-[#735929] break-words">
               {num} &middot; {project.category} &middot; {project.location}
             </div>
-            <h3 className="mt-3 font-serif text-3xl md:text-5xl font-light leading-[1.08] text-[#241E18] group-hover:text-[#7A5415] transition-colors">
+            <h3 className="mt-3 font-serif text-3xl md:text-[1.85rem] lg:text-4xl min-[1200px]:text-[2.5rem] xl:text-5xl font-light leading-[1.08] text-[#241E18] group-hover:text-[#7A5415] transition-colors break-words">
               {project.title}
             </h3>
             {project.overview && (
-              <p className="mt-4 text-sm md:text-base text-[#5E4F3D] leading-relaxed">
+              <p className="mt-4 text-sm md:text-base text-[#5E4F3D] leading-relaxed break-words">
                 {project.overview}
               </p>
             )}
