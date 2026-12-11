@@ -1,47 +1,77 @@
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { memo, useEffect, useState } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { BrandMark } from "@/components/site/Motion";
+import { EASING } from "@/lib/animationConfig";
 
-export default function PageLoader() {
-  const [done, setDone] = useState(false);
+const PageLoader = memo(function PageLoader() {
+  const prefersReducedMotion = useReducedMotion();
+  const [done, setDone] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return sessionStorage.getItem("ngi_intro_seen") === "1";
+    } catch {
+      return false;
+    }
+  });
+
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(() => setDone(true), reduceMotion ? 250 : 1450);
-    return () => clearTimeout(t);
-  }, []);
+    if (done) return undefined;
+    if (prefersReducedMotion) {
+      setDone(true);
+      try {
+        sessionStorage.setItem("ngi_intro_seen", "1");
+      } catch {
+        // ignore
+      }
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setDone(true);
+      try {
+        sessionStorage.setItem("ngi_intro_seen", "1");
+      } catch {
+        // ignore
+      }
+    }, 680);
+    return () => window.clearTimeout(timer);
+  }, [done, prefersReducedMotion]);
+
+  if (prefersReducedMotion) return null;
+
   return (
     <AnimatePresence>
       {!done && (
         <motion.div
-          initial={{ y: 0 }}
-          exit={{ y: "-101%" }}
-          transition={{ duration: 1.1, ease: [0.77, 0, 0.18, 1] }}
-          className="fixed inset-0 z-[100] bg-[#0B0B0D] text-[#F7F5F2] flex items-center justify-center"
+          initial={{ clipPath: "inset(0% 0% 0% 0%)" }}
+          exit={{ clipPath: "inset(0% 0% 100% 0%)" }}
+          transition={{ duration: 0.65, ease: EASING.EMPHASIS }}
+          className="fixed inset-0 z-[100] bg-[#FCFBF8] text-[#241E18] flex items-center justify-center pointer-events-none border-b border-[#D7C7AE]"
           data-testid="page-loader"
+          aria-hidden="true"
         >
-          <div className="flex flex-col items-center gap-6">
-            <motion.span
-              initial={{ scale: 0.6, opacity: 0, rotate: 0 }}
-              animate={{ scale: 1, opacity: 1, rotate: 45 }}
-              transition={{ duration: 0.8, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="block w-3 h-3 border border-[#C9A86A] bg-[#C9A86A]/20"
-            />
+          <div className="flex flex-col items-center gap-5">
+            <BrandMark size={28} animated />
+            <div className="overflow-hidden">
+              <motion.div
+                initial={{ y: "100%", opacity: 0 }}
+                animate={{ y: "0%", opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.12, ease: EASING.ARCHITECTURAL }}
+                className="font-serif text-2xl md:text-3xl tracking-tight text-[#241E18]"
+              >
+                NextGen <span className="italic text-[#7A5415]">Interiors</span>
+              </motion.div>
+            </div>
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.25 }}
-              className="font-serif text-2xl md:text-3xl tracking-tight"
-            >
-              NextGen <span className="italic text-[#C9A86A]">Interiors</span>
-            </motion.div>
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: 200 }}
-              transition={{ duration: 1.1, delay: 0.3, ease: "easeInOut" }}
-              className="h-px bg-gradient-to-r from-transparent via-[#C9A86A] to-transparent"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.55, delay: 0.14, ease: EASING.ARCHITECTURAL }}
+              className="h-px bg-[#C8A46A] w-[180px] origin-left"
             />
           </div>
         </motion.div>
       )}
     </AnimatePresence>
   );
-}
+});
+
+export default PageLoader;

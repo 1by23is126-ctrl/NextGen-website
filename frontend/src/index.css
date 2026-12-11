@@ -1,4 +1,4 @@
-@import "@fontsource/playfair-display/400.css";
+﻿@import "@fontsource/playfair-display/400.css";
 @import "@fontsource/playfair-display/500.css";
 @import "@fontsource/playfair-display/600.css";
 @import "@fontsource/playfair-display/400-italic.css";
@@ -13,232 +13,457 @@
 @tailwind utilities;
 
 @layer base {
-    :root {
-        --background: 36 25% 96%;
-        --foreground: 240 7% 5%;
-        --card: 36 25% 96%;
-        --card-foreground: 240 7% 5%;
-        --popover: 36 25% 96%;
-        --popover-foreground: 240 7% 5%;
-        --primary: 240 7% 5%;
-        --primary-foreground: 36 25% 96%;
-        --secondary: 30 18% 88%;
-        --secondary-foreground: 240 7% 5%;
-        --muted: 30 18% 88%;
-        --muted-foreground: 240 5% 35%;
-        --accent: 38 47% 60%;
-        --accent-foreground: 240 7% 5%;
-        --destructive: 0 72% 42%;
-        --destructive-foreground: 36 25% 96%;
-        --border: 30 18% 82%;
-        --input: 30 18% 82%;
-        --ring: 38 47% 60%;
-        --radius: 0px;
-        --ngi-obsidian: #0B0B0D;
-        --ngi-graphite: #1B1D22;
-        --ngi-ivory: #F7F5F2;
-        --ngi-stone: #E6E0D8;
-        --ngi-gold: #C9A86A;
-        --ngi-gold-soft: #b5955a;
-        --ngi-walnut: #6D4C41;
-        --ngi-sage: #7A9070;
-    }
-    .dark {
-        --background: 240 7% 5%;
-        --foreground: 36 25% 96%;
-        --card: 240 7% 5%;
-        --card-foreground: 36 25% 96%;
-        --popover: 240 7% 5%;
-        --popover-foreground: 36 25% 96%;
-        --primary: 36 25% 96%;
-        --primary-foreground: 240 7% 5%;
-        --secondary: 240 7% 12%;
-        --secondary-foreground: 36 25% 96%;
-        --muted: 240 7% 12%;
-        --muted-foreground: 30 10% 70%;
-        --accent: 38 47% 60%;
-        --accent-foreground: 240 7% 5%;
-        --destructive: 0 72% 42%;
-        --destructive-foreground: 36 25% 96%;
-        --border: 240 7% 14%;
-        --input: 240 7% 14%;
-        --ring: 38 47% 60%;
-    }
+  :root {
+    --background: 42 40% 98%;
+    --foreground: 28 20% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 28 20% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 28 20% 12%;
+    --primary: 37 70% 28%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 36 33% 93%;
+    --secondary-foreground: 28 20% 12%;
+    --muted: 35 28% 89%;
+    --muted-foreground: 30 16% 36%;
+    --accent: 37 46% 60%;
+    --accent-foreground: 28 20% 12%;
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 36 25% 96%;
+    --border: 35 28% 82%;
+    --input: 35 28% 82%;
+    --ring: 37 70% 28%;
+    --radius: 2px;
+
+    /* NextGen Interiors Palette: White + Beige + Gold + Deep Burnished Gold (#7A5415) */
+    --ngi-white: #ffffff;
+    --ngi-alabaster: #fcfbf8;
+    --ngi-ivory: #fcfbf8;
+    --ngi-background: #fcfbf8;
+    --ngi-oat: #f5efe6;
+    --ngi-sand: #efe6d6;
+    --ngi-surface: #ffffff;
+    --ngi-surface-soft: #f5efe6;
+    --ngi-stone: #e5dac7;
+    --ngi-taupe: #d7c7ae;
+    --ngi-border: rgba(154, 116, 56, 0.22);
+    --ngi-border-strong: rgba(36, 30, 24, 0.25);
+
+    --ngi-gold-pale: #e4c991;
+    --ngi-gold: #c8a46a;
+    --ngi-gold-bright: #c8a46a;
+    --ngi-gold-antique: #9a7438;
+    --ngi-gold-accessible: #9a7438;
+
+    --ngi-ink: #241e18;
+    --ngi-obsidian: #241e18;
+    --ngi-dark: #241e18;
+    --ngi-graphite: #241e18;
+    --ngi-walnut: #5e4f3d;
+    --ngi-text-muted: #6e604f;
+
+    /* Bold Contrast Accent: Deep Burnished Sovereign Gold */
+    --ngi-gold-bold: #7a5415;
+    --ngi-gold-bold-deep: #56390b;
+    --ngi-gold-bold-soft: rgba(122, 84, 21, 0.08);
+    --ngi-shadow: rgba(36, 30, 24, 0.07);
+  }
 }
 
 @layer base {
-    * {
-        @apply border-border;
-    }
-    html {
-        scroll-behavior: auto;
-    }
-    body {
-        @apply bg-background text-foreground antialiased;
-        font-family: "Manrope", "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background-color: #F7F5F2;
-        color: #0B0B0D;
-        font-feature-settings: "ss01", "cv11";
-    }
-    h1, h2, h3, h4, h5, h6, .font-serif {
-        font-family: "Playfair Display", "Cormorant Garamond", Georgia, serif;
-        font-weight: 400;
-        letter-spacing: -0.015em;
-    }
-    ::selection {
-        background: #C9A86A;
-        color: #0B0B0D;
-    }
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: auto;
+    overflow-x: clip;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--ngi-alabaster);
+    color: var(--ngi-ink);
+    font-feature-settings: "ss01", "cv11";
+    text-rendering: geometricPrecision;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-serif {
+    font-family: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: var(--ngi-gold-bold);
+    color: #ffffff;
+  }
+  a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  img,
+  video,
+  canvas,
+  svg {
+    display: block;
+  }
+  button,
+  input,
+  textarea,
+  select,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
-/* Lenis */
-html.lenis,
-html.lenis body {
-    height: auto;
-}
-.lenis.lenis-smooth {
-    scroll-behavior: auto !important;
-}
-.lenis.lenis-smooth [data-lenis-prevent] {
-    overscroll-behavior: contain;
-}
-.lenis.lenis-stopped {
-    overflow: hidden;
-}
-.lenis.lenis-scrolling iframe {
-    pointer-events: none;
-}
-
-/* Utility classes */
+/* Architectural Editorial Layout & Typography */
 .ngi-container {
-    @apply px-6 md:px-12 lg:px-24 mx-auto max-w-[1680px];
+  @apply px-6 md:px-10 lg:px-16 mx-auto max-w-[1440px];
 }
+
 .ngi-section {
-    @apply py-24 md:py-32 lg:py-40;
+  @apply py-20 md:py-28 lg:py-36;
 }
+
+.ngi-page-hero {
+  @apply ngi-container pt-14 pb-12 md:pt-20 md:pb-16 lg:pt-24 lg:pb-20;
+}
+
+.ngi-page-title {
+  @apply font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[4.5rem] font-light tracking-tight leading-[1.03] max-w-5xl text-[#241E18];
+}
+
+.ngi-page-title-lg {
+  @apply font-serif text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-light tracking-tight leading-[0.98] max-w-5xl text-[#241E18];
+}
+
+.ngi-section-heading {
+  @apply font-serif text-3xl md:text-4xl lg:text-5xl font-light tracking-tight leading-[1.1] text-[#241E18];
+}
+
+.ngi-page-body {
+  @apply text-base md:text-[17px] leading-[1.75] text-[#5E4F3D];
+}
+
+.ngi-page-label {
+  @apply text-[10px] font-semibold tracking-[0.22em] uppercase text-[#6E604F];
+}
+
 .ngi-overline {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: #C9A86A;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ngi-gold-antique);
 }
+
 .ngi-rule {
-    display: inline-block;
-    width: 48px;
-    height: 1px;
-    background: currentColor;
-    vertical-align: middle;
-    margin-right: 14px;
-    opacity: 0.6;
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  background: var(--ngi-gold);
+  vertical-align: middle;
+  margin-right: 14px;
 }
+
+/* Museum Print Mat & Architectural Surfaces */
+.ngi-card,
+.ngi-panel {
+  background: var(--ngi-white);
+  border: 1px solid var(--ngi-taupe);
+  border-radius: 2px;
+  isolation: isolate;
+}
+
+.ngi-gallery-frame {
+  background: var(--ngi-white);
+  border: 1px solid var(--ngi-taupe);
+  padding: 8px;
+  border-radius: 2px;
+  box-shadow: 0 18px 48px rgba(36, 30, 24, 0.06);
+}
+
+.ngi-card-hover {
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms ease,
+    box-shadow 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ngi-card-hover:hover {
+  transform: translateY(-3px);
+  border-color: var(--ngi-gold-bold);
+  box-shadow: 0 20px 44px rgba(36, 30, 24, 0.08);
+}
+
+/* Unified Architectural Buttons with GPU-composited Background Sweeps */
+.ngi-button-primary,
+.ngi-button-accent,
+.ngi-button-secondary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 2px;
+  min-height: 46px;
+}
+
+.ngi-button-primary::before,
+.ngi-button-accent::before,
+.ngi-button-secondary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 420ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.ngi-button-primary:hover::before,
+.ngi-button-accent:hover::before,
+.ngi-button-secondary:hover::before {
+  transform: scaleY(1);
+}
+
+/* Primary CTA in bold Deep Burnished Gold */
+.ngi-button-primary {
+  @apply inline-flex items-center justify-center bg-[#7A5415] px-7 py-3.5 text-[11px] font-semibold tracking-[0.22em] uppercase text-white transition-all duration-300;
+}
+.ngi-button-primary::before {
+  background: #56390b;
+}
+
+/* Accent CTA in Brushed Gold sweeping to Deep Burnished Gold */
+.ngi-button-accent {
+  @apply inline-flex items-center justify-center bg-[#C8A46A] px-7 py-3.5 text-[11px] font-semibold tracking-[0.22em] uppercase text-[#241E18] hover:text-white transition-all duration-300;
+}
+.ngi-button-accent::before {
+  background: #7a5415;
+}
+
+/* Secondary CTA in Warm White + Antique Gold Border sweeping to Deep Burnished Gold */
+.ngi-button-secondary {
+  @apply inline-flex items-center justify-center border border-[#9A7438]/60 bg-[#FFFFFF] px-7 py-3.5 text-[11px] font-semibold tracking-[0.22em] uppercase text-[#241E18] transition-all duration-300 hover:border-[#7A5415] hover:text-white;
+}
+.ngi-button-secondary::before {
+  background: #7a5415;
+}
+
+.ngi-button-primary svg,
+.ngi-button-accent svg,
+.ngi-button-secondary svg {
+  transition: transform 350ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.ngi-button-primary:hover svg,
+.ngi-button-accent:hover svg,
+.ngi-button-secondary:hover svg {
+  transform: translate(2px, -2px);
+}
+
+.ngi-button-primary:hover,
+.ngi-button-accent:hover,
+.ngi-button-secondary:hover {
+  transform: translateY(-1px);
+}
+
+.ngi-button-primary:active,
+.ngi-button-accent:active,
+.ngi-button-secondary:active {
+  transform: scale(0.985);
+}
+
+.ngi-button-primary:focus-visible,
+.ngi-button-accent:focus-visible,
+.ngi-button-secondary:focus-visible,
+.ngi-input:focus-visible,
+.ngi-textarea:focus-visible,
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--ngi-gold-bold);
+  outline-offset: 3px;
+}
+
+.ngi-input,
+.ngi-textarea {
+  @apply w-full border-b border-[#D7C7AE] bg-transparent px-0 py-3 text-base md:text-lg text-[#241E18] placeholder:text-[#7A6A56]/65 outline-none transition-colors duration-300 focus:border-[#7A5415];
+  border-radius: 0;
+}
+
+.ngi-textarea {
+  @apply resize-none;
+}
+
 .ngi-link-underline {
-    position: relative;
-    display: inline-block;
+  position: relative;
+  display: inline-block;
+  transition: color 300ms ease;
 }
+
 .ngi-link-underline::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: -2px;
-    width: 100%;
-    height: 1px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 600ms cubic-bezier(0.77, 0, 0.18, 1);
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background: var(--ngi-gold-bold);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.ngi-link-underline:hover::after {
-    transform: scaleX(1);
-    transform-origin: left;
+
+.ngi-link-underline:hover::after,
+.ngi-link-underline:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 
 .ngi-grain {
-    position: relative;
+  position: relative;
 }
+
 .ngi-grain::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.06;
-    mix-blend-mode: multiply;
-    background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-.ngi-marquee {
-    display: flex;
-    width: max-content;
-    animation: ngi-marquee 40s linear infinite;
-}
-@keyframes ngi-marquee {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-}
-
-.ngi-cursor-zone {
-    cursor: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 .ngi-image-zoom {
-    overflow: hidden;
+  overflow: hidden;
+  isolation: isolate;
 }
+
 .ngi-image-zoom img {
-    transition: transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
 .ngi-image-zoom:hover img {
-    transform: scale(1.06);
+  transform: scale(1.035);
+}
+
+/* Bottom-only charcoal gradient scrim for full-bleed hero photographs:
+   keeps top 60-64% completely untouched and ramps smoothly to 0.62-0.64 at the bottom */
+.ngi-hero-bottom-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(28, 25, 23, 0) 0%,
+    rgba(28, 25, 23, 0) 60%,
+    rgba(28, 25, 23, 0.14) 71%,
+    rgba(28, 25, 23, 0.38) 84%,
+    rgba(28, 25, 23, 0.64) 100%
+  );
+}
+
+@media (min-width: 768px) {
+  .ngi-hero-bottom-scrim {
+    background: linear-gradient(
+      to bottom,
+      rgba(28, 25, 23, 0) 0%,
+      rgba(28, 25, 23, 0) 64%,
+      rgba(28, 25, 23, 0.12) 74%,
+      rgba(28, 25, 23, 0.36) 86%,
+      rgba(28, 25, 23, 0.62) 100%
+    );
+  }
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}
+
+@keyframes ngi-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ngi-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ngi-marquee {
+  display: flex;
+  width: max-content;
+  animation: ngi-marquee 38s linear infinite;
+}
+
+.ngi-marquee:hover {
+  animation-play-state: paused;
+}
+
+.ngi-reveal {
+  opacity: 0;
+  animation: ngi-fade-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 input:-webkit-autofill,
 textarea:-webkit-autofill {
-    -webkit-box-shadow: 0 0 0 1000px #F7F5F2 inset !important;
-    -webkit-text-fill-color: #0B0B0D !important;
+  -webkit-box-shadow: 0 0 0 1000px #fcfbf8 inset !important;
+  -webkit-text-fill-color: #241e18 !important;
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-    background: #F7F5F2;
+  background: #f5efe6;
 }
 ::-webkit-scrollbar-thumb {
-    background: #1B1D22;
-    border-radius: 0;
+  background: #c8a46a;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #0B0B0D;
+  background: #7a5415;
 }
 
-@layer base {
-    [data-debug-wrapper="true"] {
-        display: contents !important;
-    }
-    [data-debug-wrapper="true"] > * {
-        margin-left: inherit;
-        margin-right: inherit;
-        margin-top: inherit;
-        margin-bottom: inherit;
-        padding-left: inherit;
-        padding-right: inherit;
-        padding-top: inherit;
-        padding-bottom: inherit;
-        column-gap: inherit;
-        row-gap: inherit;
-        gap: inherit;
-        border-left-width: inherit;
-        border-right-width: inherit;
-        border-top-width: inherit;
-        border-bottom-width: inherit;
-        border-left-style: inherit;
-        border-right-style: inherit;
-        border-top-style: inherit;
-        border-bottom-style: inherit;
-        border-left-color: inherit;
-        border-right-color: inherit;
-        border-top-color: inherit;
-        border-bottom-color: inherit;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .ngi-reveal {
+    opacity: 1 !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

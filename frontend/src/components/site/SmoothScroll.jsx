@@ -3,31 +3,35 @@ import Lenis from "lenis";
 
 export default function SmoothScroll() {
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reduceMotion.matches) return undefined;
+    if (typeof window === "undefined") return undefined;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) return undefined;
 
     const lenis = new Lenis({
-      duration: 1.55,
+      duration: 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      syncTouch: true,
-      wheelMultiplier: 0.82,
-      touchMultiplier: 1.25,
-      anchors: {
-        offset: -84,
-        duration: 1.25,
-      },
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.15,
+      normalizeWheel: true,
+      gestureOrientation: "vertical",
     });
-    let rafId;
+
+    window.__ngiLenis = lenis;
+
+    let rafId = 0;
     const raf = (time) => {
       lenis.raf(time);
       rafId = requestAnimationFrame(raf);
     };
     rafId = requestAnimationFrame(raf);
+
     return () => {
       cancelAnimationFrame(rafId);
+      if (window.__ngiLenis === lenis) delete window.__ngiLenis;
       lenis.destroy();
     };
   }, []);
+
   return null;
 }

@@ -1,38 +1,45 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronsLeftRight } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
+import { MoveHorizontal } from "lucide-react";
 
-export default function BeforeAfter({ before, after, labelBefore = "Before", labelAfter = "After" }) {
+export default function BeforeAfter({
+  before,
+  after,
+  labelBefore = "Before",
+  labelAfter = "After",
+  altBefore = "Interior before transformation",
+  altAfter = "Completed interior transformation",
+}) {
   const [pos, setPos] = useState(50);
   const ref = useRef(null);
   const dragging = useRef(false);
   const autoDemo = useRef(true);
   const timeouts = useRef([]);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return undefined;
-
-    const animate = [24, 76, 50];
+    if (prefersReducedMotion) return undefined;
+    const animate = [26, 74, 50];
     timeouts.current.push(
       window.setTimeout(() => {
         if (!autoDemo.current) return;
         setPos(animate[0]);
-      }, 500),
+      }, 600),
     );
     timeouts.current.push(
       window.setTimeout(() => {
         if (!autoDemo.current) return;
         setPos(animate[1]);
-      }, 1300),
+      }, 1400),
     );
     timeouts.current.push(
       window.setTimeout(() => {
         if (!autoDemo.current) return;
         setPos(animate[2]);
-      }, 2100),
+      }, 2200),
     );
     return () => timeouts.current.forEach((id) => window.clearTimeout(id));
-  }, []);
+  }, [prefersReducedMotion]);
 
   const stopAuto = () => {
     if (!autoDemo.current) return;
@@ -42,22 +49,21 @@ export default function BeforeAfter({ before, after, labelBefore = "Before", lab
   };
 
   const move = (clientX) => {
-    if (!ref.current || typeof clientX !== "number") return;
+    if (!ref.current || clientX == null) return;
     const rect = ref.current.getBoundingClientRect();
     const x = ((clientX - rect.left) / rect.width) * 100;
-    setPos(Math.max(8, Math.min(92, x)));
+    setPos(Math.max(0, Math.min(100, x)));
   };
 
   const onDown = (e) => {
     stopAuto();
     dragging.current = true;
-    ref.current?.setPointerCapture?.(e.pointerId);
-    move(e.clientX);
+    move(e.clientX ?? e.touches?.[0]?.clientX);
   };
 
   const onMove = (e) => {
     if (!dragging.current) return;
-    move(e.clientX);
+    move(e.clientX ?? e.touches?.[0]?.clientX);
   };
 
   const onUp = () => {
@@ -65,47 +71,75 @@ export default function BeforeAfter({ before, after, labelBefore = "Before", lab
   };
 
   const onKeyDown = (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     stopAuto();
-    e.preventDefault();
-    setPos((value) => Math.max(8, Math.min(92, value + (e.key === "ArrowRight" ? 4 : -4))));
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setPos((p) => Math.max(0, p - 5));
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setPos((p) => Math.min(100, p + 5));
+    }
   };
 
   return (
     <div
       ref={ref}
-      data-testid="before-after-slider"
       role="slider"
       tabIndex={0}
-      aria-label={`${labelBefore} and ${labelAfter} comparison`}
-      aria-valuemin={8}
-      aria-valuemax={92}
+      aria-label="Compare before and after interior transformation"
+      aria-valuemin={0}
+      aria-valuemax={100}
       aria-valuenow={Math.round(pos)}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-      onPointerLeave={onUp}
+      data-testid="before-after-slider"
+      onMouseDown={onDown}
+      onMouseMove={onMove}
+      onMouseUp={onUp}
+      onMouseLeave={onUp}
+      onTouchStart={onDown}
+      onTouchMove={onMove}
+      onTouchEnd={onUp}
       onKeyDown={onKeyDown}
-      className="relative w-full aspect-[16/10] overflow-hidden select-none cursor-ew-resize touch-none bg-[#0B0B0D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C9A86A]"
+      className="relative w-full aspect-[16/10] overflow-hidden select-none cursor-ew-resize bg-[#EFE6D6] rounded-[2px] border border-[#D7C7AE]"
     >
-      <img src={after} alt={labelAfter} className="absolute inset-0 w-full h-full object-cover" />
+      <img
+        src={after}
+        alt={altAfter}
+        className="absolute inset-0 w-full h-full object-cover"
+        loading="lazy"
+        decoding="async"
+      />
       <div
         className="absolute inset-0 overflow-hidden"
-        style={{ clipPath: `inset(0 ${100 - pos}% 0 0)`, transition: dragging.current ? "none" : "clip-path 0.16s ease-out" }}
+        style={{
+          clipPath: `inset(0 ${100 - pos}% 0 0)`,
+          transition: dragging.current || prefersReducedMotion ? "none" : "clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
       >
-        <img src={before} alt={labelBefore} className="absolute inset-0 w-full h-full object-cover" />
+        <img
+          src={before}
+          alt={altBefore}
+          className="absolute inset-0 w-full h-full object-cover grayscale contrast-105"
+          loading="lazy"
+          decoding="async"
+        />
       </div>
       <div
-        className="absolute top-0 bottom-0 w-px bg-[#F7F5F2] shadow-[0_0_24px_rgba(0,0,0,0.35)]"
-        style={{ left: `${pos}%` }}
+        className="absolute top-0 bottom-0 w-px bg-[#FCFBF8] shadow-[0_0_0_1px_rgba(36,30,24,0.28)]"
+        style={{
+          left: `${pos}%`,
+          transition: dragging.current || prefersReducedMotion ? "none" : "left 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
       >
-        <div className="absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#C9A86A]/70 bg-[#F7F5F2]/95 shadow-[0_18px_50px_rgba(0,0,0,0.28)]">
-          <ChevronsLeftRight size={20} className="text-[#0B0B0D]" strokeWidth={1.4} />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-[2px] bg-[#FCFBF8] border border-[#D7C7AE] flex items-center justify-center shadow-md">
+          <MoveHorizontal size={16} className="text-[#7A5415]" />
         </div>
       </div>
-      <div className="absolute top-4 left-4 bg-[#0B0B0D]/65 px-3 py-1.5 text-[10px] uppercase tracking-[0.24em] text-[#F7F5F2] backdrop-blur-sm">{labelBefore}</div>
-      <div className="absolute top-4 right-4 bg-[#0B0B0D]/65 px-3 py-1.5 text-[10px] uppercase tracking-[0.24em] text-[#F7F5F2] backdrop-blur-sm">{labelAfter}</div>
+      <div className="absolute top-4 left-4 text-[10px] font-semibold tracking-[0.22em] uppercase text-[#241E18] bg-[#FCFBF8]/90 border border-[#D7C7AE] px-3 py-1.5 backdrop-blur-sm">
+        {labelBefore}
+      </div>
+      <div className="absolute top-4 right-4 text-[10px] font-semibold tracking-[0.22em] uppercase text-white bg-[#7A5415]/90 border border-[#56390B] px-3 py-1.5 backdrop-blur-sm">
+        {labelAfter}
+      </div>
     </div>
   );
 }

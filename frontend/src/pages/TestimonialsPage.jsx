@@ -1,43 +1,121 @@
-import { Quote } from "lucide-react";
-import { FadeIn } from "@/components/site/Motion";
+import { Link } from "react-router-dom";
+import { Quote, ArrowUpRight } from "lucide-react";
+import { ArchitecturalRule, FadeIn, RevealText, StaggerGrid, StaggerItem } from "@/components/site/Motion";
+import PageMeta from "@/components/site/PageMeta";
 
 const TESTIMONIALS = [
-  { quote: "They listened more than they spoke. The result is a home that feels like us — only more composed.", author: "Aarav & Ishita Menon", role: "Homeowners · Bengaluru", project: "Obsidian Villa" },
-  { quote: "Every evening the apartment seems to exhale. That is the design.", author: "Karan Shroff", role: "Homeowner · Mumbai", project: "Linden Apartment" },
-  { quote: "Our team writes better proposals here. That is not a metaphor.", author: "Studio Principal", role: "Atelier · Pune", project: "Atelier Office" },
-  { quote: "The room does half the hospitality for us.", author: "Founders, Terra", role: "Restaurant · Goa", project: "Terra Goa" },
-  { quote: "I cook more. That is the highest compliment I can give.", author: "Meera Kapoor", role: "Homeowner · Delhi", project: "Ivory Kitchen" },
-  { quote: "I sleep differently here.", author: "Resident", role: "Homeowner · Hyderabad", project: "Noir Bedroom" },
+  {
+    quote: "They listened more than they spoke. The result is a home that feels like us — only more composed.",
+    author: "Aarav & Ishita Menon",
+    role: "Homeowners · Bengaluru",
+    project: "Obsidian Villa",
+    slug: "obsidian-villa-bengaluru",
+  },
+  {
+    quote: "Every evening the apartment seems to exhale. That is the design.",
+    author: "Karan Shroff",
+    role: "Homeowner · Mumbai",
+    project: "Linden Apartment",
+    slug: "linden-apartment-mumbai",
+  },
+  {
+    quote: "Our team writes better proposals here. That is not a metaphor.",
+    author: "Studio Principal",
+    role: "Atelier · Pune",
+    project: "Atelier Office",
+    slug: "atelier-office-pune",
+  },
+  {
+    quote: "The room does half the hospitality for us.",
+    author: "Founders, Terra",
+    role: "Restaurant · Goa",
+    project: "Terra Goa",
+    slug: "terra-restaurant-goa",
+  },
+  {
+    quote: "I cook more. That is the highest compliment I can give.",
+    author: "Meera Kapoor",
+    role: "Homeowner · New Delhi",
+    project: "Ivory Kitchen",
+    slug: "ivory-kitchen-delhi",
+  },
+  {
+    quote: "I sleep differently here.",
+    author: "Resident",
+    role: "Homeowner · Hyderabad",
+    project: "Noir Bedroom",
+    slug: "noir-bedroom-hyderabad",
+  },
 ];
 
 export default function TestimonialsPage() {
   return (
-    <div data-testid="testimonials-page" className="pt-28">
-      <section className="ngi-container py-16 md:py-24">
+    <div data-testid="testimonials-page" className="pt-20 md:pt-24">
+      <PageMeta
+        title="Client Stories"
+        description="Reflections from homeowners, founders, and studio partners who inhabit NextGen Interiors spaces across India."
+      />
+
+      <section className="ngi-page-hero border-b border-[#D7C7AE] bg-[#FFFFFF]">
         <FadeIn>
-          <div className="ngi-overline mb-6"><span className="ngi-rule" />Said about the studio</div>
-          <h1 className="font-serif text-5xl md:text-7xl font-light tracking-tighter leading-[1.02] max-w-4xl">
-            From the people we have <em className="text-[#6D4C41]">worked for</em>.
+          <div className="ngi-overline mb-6">
+            <ArchitecturalRule immediate />Said About the Studio
+          </div>
+          <h1 className="ngi-page-title max-w-4xl">
+            <RevealText text="From the people we have" immediate delay={0.08} />{" "}
+            <em className="text-[#7A5415]">worked for</em>.
           </h1>
         </FadeIn>
       </section>
 
-      <section className="ngi-container pb-24 md:pb-32">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-16">
+      <section className="ngi-container py-16 md:py-24">
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12" stagger={0.08}>
           {TESTIMONIALS.map((t, i) => (
-            <FadeIn key={i} delay={(i % 2) * 0.05} className={`border-t border-[#0B0B0D]/15 pt-8 ${i % 2 === 1 ? "md:mt-24" : ""}`}>
-              <Quote size={32} className="text-[#C9A86A] mb-6" strokeWidth={1} />
-              <p className="font-serif text-2xl md:text-3xl font-light leading-snug text-[#0B0B0D]">"{t.quote}"</p>
-              <div className="mt-8 flex items-end justify-between">
-                <div>
-                  <div className="text-[11px] tracking-[0.22em] uppercase text-[#6D4C41]">{t.author}</div>
-                  <div className="text-xs text-[#1B1D22]/60 mt-1">{t.role}</div>
-                </div>
-                <div className="text-[10px] tracking-[0.22em] uppercase text-[#1B1D22]/50">{t.project}</div>
+            <StaggerItem
+              key={t.slug}
+              className={`border-t border-[#D7C7AE] pt-8 flex flex-col justify-between ${
+                i % 2 === 1 ? "md:mt-16" : ""
+              }`}
+            >
+              <div>
+                <Quote size={30} className="text-[#7A5415] mb-6" strokeWidth={1.2} />
+                <p className="font-serif text-2xl md:text-3xl font-light leading-snug text-[#241E18]">
+                  “{t.quote}”
+                </p>
               </div>
-            </FadeIn>
+              <div className="mt-8 pt-6 border-t border-[#D7C7AE] flex items-end justify-between gap-4">
+                <div>
+                  <div className="ngi-page-label text-[#241E18]">{t.author}</div>
+                  <div className="text-xs text-[#6E604F] mt-1">{t.role}</div>
+                </div>
+                <Link
+                  to={`/portfolio/${t.slug}`}
+                  className="group inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5415] ngi-link-underline shrink-0"
+                >
+                  <span>{t.project}</span>
+                  <ArrowUpRight size={13} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </Link>
+              </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
+      </section>
+
+      <section className="ngi-container pb-24 md:pb-32">
+        <FadeIn className="bg-[#EFE6D6] border border-[#D7C7AE] text-[#241E18] p-10 md:p-16 rounded-[2px] flex flex-col md:flex-row md:items-center justify-between gap-8">
+          <div>
+            <div className="ngi-overline mb-3">
+              <ArchitecturalRule />Start Your Project
+            </div>
+            <h2 className="font-serif text-3xl md:text-4xl font-light text-[#241E18] max-w-xl">
+              Curious what working together feels like?
+            </h2>
+          </div>
+          <Link to="/consultation" className="magnetic ngi-button-primary gap-3 shrink-0">
+            <span>Book Consultation</span>
+            <ArrowUpRight size={15} />
+          </Link>
+        </FadeIn>
       </section>
     </div>
   );

@@ -17,12 +17,17 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, ConfigDict, EmailStr, BeforeValidator
 from bson import ObjectId
+from pymongo.errors import ConfigurationError
 
 
 # ---------- DB ----------
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+mongo_url = os.environ.get("MONGO_URL", "mongodb://127.0.0.1:27017").strip()
+try:
+    client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=2000)
+except ConfigurationError as exc:
+    logging.warning("Invalid MONGO_URL (%s); falling back to local MongoDB", exc)
+    client = AsyncIOMotorClient("mongodb://127.0.0.1:27017", serverSelectionTimeoutMS=2000)
+db = client[os.environ.get("DB_NAME", "nextgen_interiors")]
 
 # ---------- Auth helpers ----------
 JWT_ALGORITHM = "HS256"
@@ -40,7 +45,8 @@ def hash_password(password: str) -> str:
 def verify_password(plain: str, hashed: str) -> bool:
     try:
         return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
-    except Exception:
+    except Exception as exc:
+        logger.warning("Password verification failed: %s", exc)
         return False
 
 
@@ -109,6 +115,10 @@ class Lead(BaseModel):
     source: Optional[str] = "contact"
     status: str = "new"  # new | contacted | qualified | closed
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class LeadStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(new|contacted|qualified|closed)$")
 
 
 class BlogPostCreate(BaseModel):
@@ -204,11 +214,8 @@ async def list_leads(user: dict = Depends(get_current_user)):
 
 
 @api_router.patch("/leads/{lead_id}")
-async def update_lead_status(lead_id: str, payload: dict, user: dict = Depends(get_current_user)):
-    status = payload.get("status")
-    if status not in {"new", "contacted", "qualified", "closed"}:
-        raise HTTPException(status_code=400, detail="Invalid status")
-    result = await db.leads.update_one({"id": lead_id}, {"$set": {"status": status}})
+async def update_lead_status(lead_id: str, payload: LeadStatusUpdate, user: dict = Depends(get_current_user)):
+    result = await db.leads.update_one({"id": lead_id}, {"$set": {"status": payload.status}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Lead not found")
     return {"success": True}
@@ -223,6 +230,12 @@ async def delete_lead(lead_id: str, user: dict = Depends(get_current_user)):
 
 
 # ---------- Blog ----------
+@api_router.get("/admin/blog", response_model=List[BlogPost])
+async def admin_list_blog(user: dict = Depends(get_current_user)):
+    cursor = db.blog_posts.find({}, {"_id": 0}).sort("created_at", -1)
+    return [BlogPost(**doc) async for doc in cursor]
+
+
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(category: Optional[str] = None):
     query = {"published": True}
@@ -305,7 +318,14 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=[
+        origin.strip()
+        for origin in os.environ.get(
+            "CORS_ORIGINS",
+            "http://localhost:3000,http://localhost:3001,http://localhost:3002,https://next-gen-website-rho.vercel.app",
+        ).split(",")
+        if origin.strip()
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -582,11 +602,11 @@ async def on_startup():
         await db.projects.create_index("slug", unique=True)
         await db.blog_posts.create_index("slug", unique=True)
         await db.leads.create_index("created_at")
-    except Exception as e:
-        logger.warning(f"Index creation: {e}")
-    await seed_admin()
-    await seed_data()
-    logger.info("Startup complete")
+        await seed_admin()
+        await seed_data()
+        logger.info("Startup complete")
+    except Exception as exc:
+        logger.warning("Database startup tasks skipped: %s", exc)
 
 
 @app.on_event("shutdown")

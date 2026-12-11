@@ -1,345 +1,341 @@
-import { useRef, useEffect, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { FadeIn } from "@/components/site/Motion";
+import { memo, useEffect, useRef, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+} from "framer-motion";
+import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
+import { EASING } from "@/lib/animationConfig";
+import { ArchitecturalRule, RevealText } from "@/components/site/Motion";
 
-/**
- * BlueprintToReality Component
- * Signature experience: 6-step scroll-driven transformation from architectural blueprint to completed luxurious space
- * This is the WOW moment that defines the brand identity
- */
-export default function BlueprintToReality() {
-  const containerRef = useRef(null);
+const PROCESS_STEPS = [
+  {
+    number: "01",
+    eyebrow: "Discovery",
+    title: "Understand the brief",
+    duration: "Weeks 1 – 3",
+    description:
+      "We map daily routines, spatial priorities, natural light, and site constraints before drawing a single line.",
+    supportingInfo: ["Site & light survey", "Lifestyle audit", "Budget & schedule"],
+    image: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    number: "02",
+    eyebrow: "Spatial Planning",
+    title: "Organize the layout",
+    duration: "Weeks 3 – 6",
+    description:
+      "Circulation, room proportions, and sightlines are resolved structurally before surface finishes are considered.",
+    supportingInfo: ["Circulation flow", "Room adjacencies", "Functional zoning"],
+    image: "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    number: "03",
+    eyebrow: "Material Direction",
+    title: "Set the design language",
+    duration: "Weeks 6 – 9",
+    description:
+      "Stone, timber, plaster, and lighting atmosphere are curated together in our Bengaluru material library.",
+    supportingInfo: ["Tactile sample boards", "Lighting brief", "Architectural tone"],
+    image: "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    number: "04",
+    eyebrow: "Technical Development",
+    title: "Refine the details",
+    duration: "Weeks 9 – 14",
+    description:
+      "Every joinery junction, MEP clash, and custom furniture section is drafted into buildable working drawings.",
+    supportingInfo: ["Joinery shop drawings", "Reflected ceiling plans", "BOQ precision"],
+    image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    number: "05",
+    eyebrow: "Site Execution",
+    title: "Coordinate delivery",
+    duration: "Weeks 14 – 24",
+    description:
+      "Procurement, workshop fabrication, and weekly senior-architect site supervision keep execution disciplined.",
+    supportingInfo: ["Vendor procurement", "Quality tolerances", "Weekly photo logs"],
+    image: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1400&q=80",
+  },
+  {
+    number: "06",
+    eyebrow: "Handover",
+    title: "Prepare the final reveal",
+    duration: "Final Week",
+    description:
+      "Soft furnishings, art placement, and evening light calibration complete the home for unhurried living.",
+    supportingInfo: ["Final styling", "Snag resolution", "5-year aftercare"],
+    image: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg?auto=compress&cs=tinysrgb&w=1400",
+  },
+];
+
+const BlueprintToReality = memo(function BlueprintToReality() {
+  const sectionRef = useRef(null);
+  const stepRefs = useRef([]);
+  const [activeStep, setActiveStep] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
+
   const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start center", "end center"],
+    target: sectionRef,
+    offset: ["start start", "end end"],
   });
 
-  // Calculate progress through 6 steps (0-1 maps to step 0-6)
-  const step = useTransform(scrollYProgress, [0, 1], [0, 6]);
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 32,
+    mass: 0.25,
+  });
 
-  // Background image transitions for the transformation
-  const stageOneOpacity = useTransform(step, [0, 0.9, 1.5], [1, 1, 0.1]);
-  const stageTwoOpacity = useTransform(step, [1.2, 2.8, 3.8], [0, 1, 0]);
-  const stageThreeOpacity = useTransform(step, [3.4, 4.6, 5.8], [0, 1, 1]);
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    const bounded = Math.min(0.995, Math.max(0, latest));
+    const nextStep = Math.min(
+      PROCESS_STEPS.length - 1,
+      Math.max(0, Math.floor(bounded * PROCESS_STEPS.length)),
+    );
+    setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
+  });
 
-  // Blueprint opacity (fades out after step 1)
-  const blueprintOpacity = useTransform(step, [0, 1, 1.5], [1, 1, 0]);
+  useEffect(() => {
+    let frameId = 0;
 
-  // Walls opacity and scale (appears at step 2)
-  const wallsOpacity = useTransform(step, [1.2, 1.8, 5], [0, 1, 1]);
+    const updateActiveStep = () => {
+      frameId = 0;
+      const viewportAnchor = window.innerHeight * 0.5;
+      let nextStep = 0;
+      let closestDistance = Number.POSITIVE_INFINITY;
 
-  // Furniture opacity and scale (appears at step 3)
-  const furnitureOpacity = useTransform(step, [2.2, 2.8, 5], [0, 1, 1]);
+      stepRefs.current.forEach((stepRef, index) => {
+        if (!stepRef) return;
+        const rect = stepRef.getBoundingClientRect();
+        const stepCenter = rect.top + rect.height / 2;
+        const distance = Math.abs(stepCenter - viewportAnchor);
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          nextStep = index;
+        }
+      });
 
-  // Lighting overlay (appears at step 4)
-  const lightingOpacity = useTransform(step, [3.2, 3.8, 5], [0, 0.28, 0.28]);
+      setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
+    };
 
-  // Textures overlay (appears at step 5)
-  const texturesOpacity = useTransform(step, [4.2, 4.8], [0, 0.15]);
+    const requestUpdate = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(updateActiveStep);
+    };
 
-  // Final completed space text block (fades in at step 6)
-  const finalOpacity = useTransform(step, [5.2, 5.8], [0, 1]);
+    updateActiveStep();
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate);
 
-  // Slight scale animations for smoothness
-  const wallsScale = useTransform(step, [1.2, 1.8], [0.95, 1]);
-  const furnitureScale = useTransform(step, [2.2, 2.8], [0.95, 1]);
+    return () => {
+      if (frameId) window.cancelAnimationFrame(frameId);
+      window.removeEventListener("scroll", requestUpdate);
+      window.removeEventListener("resize", requestUpdate);
+    };
+  }, []);
+
+  const activeProcessStep = PROCESS_STEPS[activeStep] ?? PROCESS_STEPS[0];
+
+  const scrollToStep = (index) => {
+    const el = stepRefs.current[index];
+    if (el) {
+      el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center" });
+    }
+    setActiveStep(index);
+  };
 
   return (
     <section
-      ref={containerRef}
-      className="relative min-h-[250vh] bg-gradient-to-b from-[#F7F5F2] via-[#E6E0D8]/30 to-[#F7F5F2]"
+      ref={sectionRef}
+      className="relative bg-[#F5EFE6] text-[#241E18] border-y border-[#D7C7AE]"
       data-testid="blueprint-to-reality"
     >
-      {/* Sticky container for the transformation visualization */}
-      <div className="sticky top-0 h-screen overflow-hidden bg-[#F7F5F2]">
-        <div className="relative w-full h-full flex items-center justify-center">
-          {/* Step indicators - subtle text on top right */}
-          <motion.div className="absolute top-12 right-12 z-10 text-right">
-            <motion.div className="text-[12px] tracking-[0.2em] uppercase text-[#0B0B0D]/40 font-light">
-              <motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [0, 1.5], [1, 0]),
-                  }}
-                >
-                  Step 1: Blueprint
-                </motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [1.2, 1.8, 3], [0, 1, 0]),
-                  }}
-                >
-                  {"\n"}Step 2: Architecture
-                </motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [2.2, 2.8, 4], [0, 1, 0]),
-                  }}
-                >
-                  {"\n"}Step 3: Furnishing
-                </motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [3.2, 3.8, 5], [0, 1, 0]),
-                  }}
-                >
-                  {"\n"}Step 4: Illumination
-                </motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [4.2, 4.8, 5.5], [0, 1, 0]),
-                  }}
-                >
-                  {"\n"}Step 5: Finishes
-                </motion.span>
-                <motion.span
-                  style={{
-                    opacity: useTransform(step, [5.2, 5.8], [0, 1]),
-                  }}
-                >
-                  {"\n"}Complete
-                </motion.span>
-              </motion.span>
-            </motion.div>
-          </motion.div>
-
-          {/* Main transformation container */}
-          <div className="relative w-full h-full flex items-center justify-center px-6 md:px-12 lg:px-24">
-            {/* Base/Background layer */}
-            <div className="absolute inset-0 w-full h-full">
-              <motion.img
-                src="https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg"
-                alt="Blueprint foundation"
-                className="absolute inset-0 w-full h-full object-cover"
-                style={{ opacity: stageOneOpacity }}
-                loading="lazy"
-              />
-              <motion.img
-                src="https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg"
-                alt="Minimal interior in progress"
-                className="absolute inset-0 w-full h-full object-cover"
-                style={{ opacity: stageTwoOpacity }}
-                loading="lazy"
-              />
-              <motion.img
-                src="https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg"
-                alt="Final completed space"
-                className="absolute inset-0 w-full h-full object-cover"
-                style={{ opacity: stageThreeOpacity }}
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-[#F7F5F2]/5" />
+      <div className="ngi-container py-20 md:py-28 lg:py-32">
+        <div className="mb-14 lg:mb-20 grid gap-8 lg:grid-cols-12 lg:items-end border-b border-[#D7C7AE] pb-12">
+          <div className="lg:col-span-6">
+            <div className="ngi-overline mb-4">
+              <ArchitecturalRule />How We Work
             </div>
-
-            {/* Step 1: Blueprint overlay */}
-            <motion.div
-              style={{ opacity: blueprintOpacity }}
-              className="absolute inset-0 w-full h-full flex items-center justify-center pointer-events-none"
+            <h2 className="font-serif text-3xl md:text-5xl font-light leading-[1.08] tracking-tight text-[#241E18]">
+              <RevealText text="From raw shell to lived-in quietness." />
+            </h2>
+          </div>
+          <div className="lg:col-span-5 lg:col-start-8 flex flex-col sm:flex-row lg:flex-col items-start justify-between gap-6">
+            <p className="text-sm md:text-base leading-relaxed text-[#5E4F3D]">
+              Six sequential stages protect both design integrity and delivery timelines—whether for a private residence or a commercial flagship.
+            </p>
+            <Link
+              to="/process"
+              className="group inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] ngi-link-underline hover:text-[#241E18]"
             >
-              <svg
-                viewBox="0 0 1000 800"
-                className="w-full h-full max-w-2xl text-[#1B1D22]"
-                fill="none"
-              >
-                {/* Architectural blueprint grid and lines */}
-                <defs>
-                  <pattern
-                    id="grid"
-                    width="40"
-                    height="40"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path
-                      d="M 40 0 L 0 0 0 40"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="0.5"
-                      opacity="0.1"
-                    />
-                  </pattern>
-                </defs>
-                <rect width="1000" height="800" fill="url(#grid)" />
-
-                {/* Blueprint-style room layout */}
-                <g strokeLinecap="round" strokeLinejoin="round">
-                  {/* Room outline */}
-                  <rect
-                    x="100"
-                    y="100"
-                    width="800"
-                    height="600"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                  />
-
-                  {/* Walls */}
-                  <line x1="100" y1="400" x2="900" y2="400" stroke="currentColor" strokeWidth="2" opacity="0.6" />
-                  <line x1="500" y1="100" x2="500" y2="700" stroke="currentColor" strokeWidth="2" opacity="0.6" />
-
-                  {/* Door symbols */}
-                  <path d="M 500 700 Q 520 680 530 700" stroke="currentColor" strokeWidth="2" fill="none" />
-
-                  {/* Window symbols */}
-                  <rect x="100" y="80" width="40" height="20" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                  <rect x="200" y="80" width="40" height="20" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                  <rect x="880" y="200" width="20" height="40" stroke="currentColor" strokeWidth="1.5" fill="none" />
-
-                  {/* Furniture outlines (simple rectangles) */}
-                  <rect x="150" y="150" width="120" height="80" stroke="currentColor" strokeWidth="1" opacity="0.4" />
-                  <rect x="600" y="250" width="150" height="100" stroke="currentColor" strokeWidth="1" opacity="0.4" />
-                  <circle cx="300" cy="450" r="30" stroke="currentColor" strokeWidth="1" opacity="0.4" />
-
-                  {/* Dimension lines */}
-                  <line x1="50" y1="100" x2="50" y2="700" stroke="currentColor" strokeWidth="1" opacity="0.3" />
-                  <text x="25" y="400" fontSize="12" fill="currentColor" opacity="0.5">
-                    20m
-                  </text>
-                </g>
-              </svg>
-            </motion.div>
-
-            {/* Step 2-3: Architectural elements layer */}
-            <motion.div
-              style={{ opacity: wallsOpacity, scale: wallsScale }}
-              className="absolute inset-0 w-full h-full flex items-center justify-center pointer-events-none"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-[#E6E0D8] via-[#F7F5F2] to-[#E6E0D8] opacity-40" />
-              <div className="absolute inset-0 border-4 border-[#C9A86A]/20" />
-            </motion.div>
-
-            {/* Step 3: Furniture silhouettes */}
-            <motion.div
-              style={{ opacity: furnitureOpacity, scale: furnitureScale }}
-              className="absolute inset-0 w-full h-full flex items-center justify-center pointer-events-none"
-            >
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle, rgba(11,11,13,0.05) 0%, transparent 60%)",
-                }}
-              />
-            </motion.div>
-
-            {/* Step 4: Lighting effect (warm glow) */}
-            <motion.div
-              style={{ opacity: lightingOpacity }}
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            >
-              <div
-                className="absolute top-0 left-1/3 w-96 h-96 blur-3xl"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle, rgba(201,168,106,0.2) 0%, transparent 70%)",
-                }}
-              />
-              <div
-                className="absolute bottom-1/4 right-1/4 w-80 h-80 blur-3xl"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle, rgba(201,168,106,0.15) 0%, transparent 70%)",
-                }}
-              />
-            </motion.div>
-
-            {/* Step 5: Texture overlay (subtle) */}
-            <motion.div
-              style={{ opacity: texturesOpacity }}
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            >
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage: "url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noise%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%223%22 /%3E%3C/filter%3E%3Crect width=%2260%22 height=%2260%22 fill=%22%23000%22 filter=%22url(%23noise)%22 opacity=%220.02%22/%3E%3C/svg%3E')",
-                  backgroundRepeat: "repeat",
-                }}
-              />
-            </motion.div>
-
-            {/* Step 6: Final completed space fade in */}
-            <motion.div
-              style={{ opacity: finalOpacity }}
-              className="absolute inset-0 w-full h-full flex items-center justify-center pointer-events-none"
-            >
-              <div className="absolute inset-0 bg-gradient-to-b from-[#0B0B0D]/0 via-[#0B0B0D]/0 to-[#0B0B0D]/20" />
-              <motion.div className="relative w-full h-full flex items-end justify-start p-12">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 1 }}
-                  className="max-w-md z-10"
-                >
-                  <div className="text-[11px] tracking-[0.22em] uppercase text-[#C9A86A] mb-4">The Complete Vision</div>
-                  <h3 className="font-serif text-4xl md:text-5xl text-[#0B0B0D] font-light leading-tight mb-4">
-                    A space that evolves with you
-                  </h3>
-                  <p className="text-[#0B0B0D]/70 text-sm leading-relaxed">
-                    Every detail, from the blueprint to the final finish, is designed to create an environment that holds a quiet conversation with the people inside it.
-                  </p>
-                </motion.div>
-              </motion.div>
-            </motion.div>
+              <span>Explore full studio process</span>
+              <ArrowUpRight size={14} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
           </div>
         </div>
-      </div>
 
-      {/* Scroll guide text - visible during scroll */}
-      <div className="fixed bottom-12 left-12 z-40 pointer-events-none hidden lg:block">
-        <motion.div
-          style={{
-            opacity: useTransform(scrollYProgress, [0, 0.2, 0.8, 1], [0, 1, 1, 0]),
-          }}
-          className="text-[12px] tracking-[0.2em] uppercase text-[#0B0B0D]/50 font-light"
-        >
-          Scroll to reveal the transformation
-        </motion.div>
-      </div>
+        <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+          {/* Left Sticky Architectural Print Viewport (Light Museum Mat) */}
+          <div className="lg:col-span-7">
+            <div className="lg:sticky lg:top-28">
+              <div className="border border-[#D7C7AE] bg-[#FFFFFF] rounded-[2px] overflow-hidden shadow-[0_18px_46px_rgba(36,30,24,0.06)]">
+                <div className="p-2.5 bg-[#FFFFFF]">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#EFE6D6]">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.img
+                        key={activeProcessStep.number}
+                        src={activeProcessStep.image}
+                        alt={`${activeProcessStep.eyebrow}: ${activeProcessStep.title}`}
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 0.25, clipPath: "inset(8% 0% 0% 0%)", scale: 1.06 }
+                        }
+                        animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.2 }}
+                        transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
+                        className="absolute inset-0 h-full w-full object-cover will-change-transform"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </AnimatePresence>
 
-      {/* Content section below the sticky transformation */}
-      <div className="relative bg-[#F7F5F2] py-24 md:py-32 lg:py-40">
-        <div className="ngi-container">
-          <FadeIn className="max-w-3xl">
-            <div className="ngi-overline mb-4">
-              <span className="ngi-rule" />Our Process
-            </div>
-            <h2 className="font-serif text-5xl md:text-6xl lg:text-7xl font-light tracking-tighter leading-[1.05] max-w-4xl mb-8">
-              From vision to reality in six considered steps.
-            </h2>
-            <p className="text-lg md:text-xl text-[#0B0B0D]/70 leading-relaxed max-w-2xl">
-              What you've just witnessed isn't just an animation—it's our design philosophy made visible. We begin where every great project begins: with an idea. Then we build it with intention, craft, and an obsessive attention to every detail.
-            </p>
-          </FadeIn>
+                    {/* Architectural corner drafting registration marks in Gold */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 800 500"
+                      className="pointer-events-none absolute inset-0 h-full w-full opacity-75"
+                      preserveAspectRatio="none"
+                    >
+                      <motion.path
+                        key={`cad-${activeProcessStep.number}`}
+                        d="M 24 56 L 24 24 L 56 24 M 744 24 L 776 24 L 776 56 M 24 444 L 24 476 L 56 476 M 744 476 L 776 476 L 776 444"
+                        fill="none"
+                        stroke="#E4C991"
+                        strokeWidth="1.5"
+                        initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                        animate={{ pathLength: 1 }}
+                        transition={{ duration: 0.75, ease: EASING.ARCHITECTURAL }}
+                      />
+                    </svg>
 
-          {/* Quick process overview */}
-          <div className="mt-20 grid grid-cols-1 md:grid-cols-3 gap-12">
-            {[
-              {
-                num: "01",
-                title: "Discovery",
-                desc: "We listen more than we speak. Understanding how you live is where every great space begins.",
-              },
-              {
-                num: "02",
-                title: "Design",
-                desc: "Every line, every material, every joint is drawn and reconsidered until it feels inevitable.",
-              },
-              {
-                num: "03",
-                title: "Execute",
-                desc: "We see it through to completion. The finished space should feel like it always belonged.",
-              },
-            ].map((p, i) => (
-              <FadeIn key={i} delay={i * 0.1}>
-                <div className="border-t border-[#0B0B0D]/10 pt-6">
-                  <div className="text-6xl font-serif text-[#C9A86A] font-light mb-4">{p.num}</div>
-                  <h3 className="font-serif text-2xl md:text-3xl font-light mb-3">{p.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#0B0B0D]/70">{p.desc}</p>
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#241E18]/45 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute top-4 left-4 bg-[#FCFBF8]/92 border border-[#D7C7AE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7A5415] backdrop-blur-sm">
+                      Stage {activeProcessStep.number} / 0{PROCESS_STEPS.length}
+                    </div>
+                    <div className="absolute top-4 right-4 bg-[#FCFBF8]/92 border border-[#D7C7AE] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#241E18] backdrop-blur-sm">
+                      {activeProcessStep.duration}
+                    </div>
+                  </div>
                 </div>
-              </FadeIn>
-            ))}
+
+                {/* Progress hairline in Dark Burnished Gold */}
+                <div className="h-[2px] w-full bg-[#EFE6D6]" aria-hidden="true">
+                  <motion.div
+                    className="h-full origin-left bg-[#7A5415]"
+                    style={{ scaleX: smoothProgress }}
+                  />
+                </div>
+
+                {/* Clean caption area below image */}
+                <div className="p-6 md:p-8 bg-[#FFFFFF]" aria-live="polite">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeProcessStep.number}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      transition={{ duration: 0.32, ease: EASING.ARCHITECTURAL }}
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-4">
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438]">
+                            {activeProcessStep.eyebrow}
+                          </div>
+                          <h3 className="mt-2 font-serif text-2xl md:text-3xl font-light text-[#241E18]">
+                            {activeProcessStep.title}
+                          </h3>
+                        </div>
+                        <span className="font-serif text-3xl font-light text-[#7A5415]">
+                          {activeProcessStep.number}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm md:text-base leading-relaxed text-[#5E4F3D] max-w-xl">
+                        {activeProcessStep.description}
+                      </p>
+                      <div className="mt-5 pt-5 border-t border-[#EFE6D6] flex flex-wrap gap-2.5">
+                        {activeProcessStep.supportingInfo.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-[10px] font-medium tracking-[0.18em] uppercase text-[#5E4F3D] bg-[#FCFBF8] border border-[#D7C7AE] px-3 py-1.5 rounded-[2px]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Scrollable Stage Rail */}
+          <div className="lg:col-span-5 space-y-5 lg:space-y-7">
+            {PROCESS_STEPS.map((step, index) => {
+              const isActive = index === activeStep;
+              return (
+                <article
+                  key={step.number}
+                  ref={(node) => {
+                    stepRefs.current[index] = node;
+                  }}
+                  data-step-index={index}
+                  onClick={() => scrollToStep(index)}
+                  className={`cursor-pointer border rounded-[2px] p-6 md:p-8 transition-all duration-300 lg:min-h-[240px] flex flex-col justify-between ${
+                    isActive
+                      ? "border-[#7A5415] bg-[#FFFFFF] shadow-[0_14px_34px_rgba(36,30,24,0.06)]"
+                      : "border-[#D7C7AE] bg-[#FCFBF8]/75 hover:border-[#9A7438]"
+                  }`}
+                  aria-labelledby={`process-step-${step.number}`}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7438]">
+                      {step.eyebrow} &middot; {step.duration}
+                    </span>
+                    <span
+                      className={`font-serif text-3xl font-light transition-colors ${
+                        isActive ? "text-[#7A5415]" : "text-[#C8A46A]/65"
+                      }`}
+                    >
+                      {step.number}
+                    </span>
+                  </div>
+                  <div className="mt-6">
+                    <h3
+                      id={`process-step-${step.number}`}
+                      className="font-serif text-2xl md:text-3xl font-light text-[#241E18]"
+                    >
+                      {step.title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#5E4F3D]">
+                      {step.description}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>
     </section>
   );
-}
+});
+
+export default BlueprintToReality;

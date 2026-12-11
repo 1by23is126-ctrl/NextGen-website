@@ -1,11 +1,18 @@
 import axios from "axios";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-export const API = `${BACKEND_URL}/api`;
+const envBackendUrl = process.env.REACT_APP_BACKEND_URL;
+const resolvedBase = (
+  envBackendUrl && envBackendUrl.trim()
+    ? envBackendUrl.trim()
+    : "https://nextgen-website-yos5.onrender.com"
+).replace(/\/+$/, "");
+
+export const API = `${resolvedBase}/api`;
 
 export const api = axios.create({
   baseURL: API,
   withCredentials: true,
+  timeout: 8000,
   headers: { "Content-Type": "application/json" },
 });
 

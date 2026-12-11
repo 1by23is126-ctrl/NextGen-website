@@ -1,65 +1,87 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { useEffect, useMemo, useRef } from "react";
 
 export default function CursorFX() {
-  const isTouchDevice = useMemo(() => {
+  const disabled = useMemo(() => {
     if (typeof window === "undefined") return true;
-    return (
+    const isTouch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
-      window.matchMedia("(pointer: coarse)").matches
-    );
+      window.matchMedia("(pointer: coarse)").matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return isTouch || reduced;
   }, []);
 
-  const pointerX = useMotionValue(-100);
-  const pointerY = useMotionValue(-100);
-  const springX = useSpring(pointerX, { stiffness: 160, damping: 24 });
-  const springY = useSpring(pointerY, { stiffness: 160, damping: 24 });
-  const offsetX = useTransform(springX, (value) => value - 30);
-  const offsetY = useTransform(springY, (value) => value - 30);
-  const [hovered, setHovered] = useState(false);
+  const dotRef = useRef(null);
+  const target = useRef({ x: -100, y: -100 });
+  const current = useRef({ x: -100, y: -100 });
+  const hovered = useRef(false);
   const activeMagnetic = useRef(null);
+  const cachedRect = useRef(null);
+  const rafId = useRef(null);
 
   useEffect(() => {
-    if (typeof window === "undefined" || isTouchDevice) return;
+    if (typeof window === "undefined" || disabled) return undefined;
 
     const updateCursor = (event) => {
-      pointerX.set(event.clientX);
-      pointerY.set(event.clientY);
+      target.current.x = event.clientX;
+      target.current.y = event.clientY;
+
       if (activeMagnetic.current) {
-        const rect = activeMagnetic.current.getBoundingClientRect();
-        const offsetX = ((event.clientX - rect.left) / rect.width - 0.5) * 16;
-        const offsetY = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
+        if (!cachedRect.current) {
+          cachedRect.current = activeMagnetic.current.getBoundingClientRect();
+        }
+        const rect = cachedRect.current;
+        const offsetX = ((event.clientX - rect.left) / rect.width - 0.5) * 12;
+        const offsetY = ((event.clientY - rect.top) / rect.height - 0.5) * 6;
         activeMagnetic.current.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0)`;
       }
     };
 
     const onPointerOver = (event) => {
-      const target = event.target.closest("a,button,.ngi-image-zoom,.magnetic");
-      if (target) {
-        setHovered(true);
-      }
+      const hit = event.target.closest("a,button,.ngi-image-zoom,.magnetic");
+      hovered.current = !!hit;
+
       const magnetic = event.target.closest(".magnetic");
       if (magnetic) {
         activeMagnetic.current = magnetic;
+        cachedRect.current = magnetic.getBoundingClientRect();
         magnetic.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)";
       }
     };
 
     const onPointerOut = (event) => {
       const related = event.relatedTarget;
-      const staysHovered = related && related.closest && related.closest("a,button,.ngi-image-zoom,.magnetic");
-      if (!staysHovered) {
-        setHovered(false);
-      }
+      const staysHovered =
+        related && related.closest && related.closest("a,button,.ngi-image-zoom,.magnetic");
+      if (!staysHovered) hovered.current = false;
+
       const magnetic = event.target.closest(".magnetic");
       if (magnetic && activeMagnetic.current === magnetic) {
         magnetic.style.transform = "";
         activeMagnetic.current = null;
+        cachedRect.current = null;
       }
     };
 
-    window.addEventListener("pointermove", updateCursor);
+    const tick = () => {
+      current.current.x += (target.current.x - current.current.x) * 0.22;
+      current.current.y += (target.current.y - current.current.y) * 0.22;
+
+      if (dotRef.current) {
+        const scale = hovered.current ? 1 : 0.35;
+        dotRef.current.style.transform = `translate3d(${current.current.x - 24}px, ${current.current.y - 24}px, 0) scale(${scale})`;
+        dotRef.current.style.backgroundColor = hovered.current
+          ? "rgba(122, 84, 21, 0.14)"
+          : "transparent";
+        dotRef.current.style.borderColor = hovered.current
+          ? "rgba(122, 84, 21, 0.9)"
+          : "rgba(154, 116, 56, 0.6)";
+      }
+      rafId.current = requestAnimationFrame(tick);
+    };
+    rafId.current = requestAnimationFrame(tick);
+
+    window.addEventListener("pointermove", updateCursor, { passive: true });
     window.addEventListener("pointerover", onPointerOver);
     window.addEventListener("pointerout", onPointerOut);
 
@@ -67,31 +89,27 @@ export default function CursorFX() {
       window.removeEventListener("pointermove", updateCursor);
       window.removeEventListener("pointerover", onPointerOver);
       window.removeEventListener("pointerout", onPointerOut);
-      if (activeMagnetic.current) {
-        activeMagnetic.current.style.transform = "";
-      }
+      if (activeMagnetic.current) activeMagnetic.current.style.transform = "";
+      if (rafId.current) cancelAnimationFrame(rafId.current);
     };
-  }, [isTouchDevice, pointerX, pointerY]);
+  }, [disabled]);
 
-  if (isTouchDevice) return null;
+  if (disabled) return null;
 
   return (
-    <motion.div
-      className="fixed top-0 left-0 z-[9999] pointer-events-none hidden lg:block"
+    <div
+      ref={dotRef}
+      aria-hidden="true"
+      className="fixed top-0 left-0 z-[60] pointer-events-none hidden lg:block rounded-full"
       style={{
-        x: offsetX,
-        y: offsetY,
-        width: 60,
-        height: 60,
-        borderRadius: "9999px",
-        scale: hovered ? 1 : 0.4,
-        backgroundColor: hovered ? "rgba(201,168,106,0.18)" : "rgba(255,255,255,0.08)",
-        border: hovered ? "1px solid #C9A86A" : "1px solid rgba(255,255,255,0.5)",
-        backdropFilter: "blur(6px)",
-        WebkitBackdropFilter: "blur(6px)",
+        width: 48,
+        height: 48,
+        border: "1px solid rgba(179, 139, 89, 0.55)",
         transformOrigin: "center",
+        willChange: "transform",
+        transform: "translate3d(-100px, -100px, 0) scale(0.35)",
+        transition: "background-color 0.2s ease, border-color 0.2s ease",
       }}
-      transition={{ type: "spring", stiffness: 260, damping: 28 }}
     />
   );
 }
