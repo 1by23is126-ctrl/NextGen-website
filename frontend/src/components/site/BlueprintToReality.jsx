@@ -20,7 +20,7 @@ const PROCESS_STEPS = [
     description:
       "We map daily routines, spatial priorities, natural light, and site constraints before drawing a single line.",
     supportingInfo: ["Site & light survey", "Lifestyle audit", "Budget & schedule"],
-    image: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1400&q=80",
+    image: "/assets/projects/shilpa-vijay-residence/04-foyer-entrance-elevator.jpg",
   },
   {
     number: "02",
@@ -30,7 +30,7 @@ const PROCESS_STEPS = [
     description:
       "Circulation, room proportions, and sightlines are resolved structurally before surface finishes are considered.",
     supportingInfo: ["Circulation flow", "Room adjacencies", "Functional zoning"],
-    image: "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1400&q=80",
+    image: "/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg",
   },
   {
     number: "03",
@@ -40,7 +40,7 @@ const PROCESS_STEPS = [
     description:
       "Stone, timber, plaster, and lighting atmosphere are curated together in our Bengaluru material library.",
     supportingInfo: ["Tactile sample boards", "Lighting brief", "Architectural tone"],
-    image: "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1400&q=80",
+    image: "/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg",
   },
   {
     number: "04",
@@ -50,7 +50,7 @@ const PROCESS_STEPS = [
     description:
       "Every joinery junction, MEP clash, and custom furniture section is drafted into buildable working drawings.",
     supportingInfo: ["Joinery shop drawings", "Reflected ceiling plans", "BOQ precision"],
-    image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1400&q=80",
+    image: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
   },
   {
     number: "05",
@@ -60,7 +60,7 @@ const PROCESS_STEPS = [
     description:
       "Procurement, workshop fabrication, and weekly senior-architect site supervision keep execution disciplined.",
     supportingInfo: ["Vendor procurement", "Quality tolerances", "Weekly photo logs"],
-    image: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1400&q=80",
+    image: "/assets/projects/prasad-residence/05-formal-dining-coffered-ceiling.jpg",
   },
   {
     number: "06",
@@ -70,7 +70,7 @@ const PROCESS_STEPS = [
     description:
       "Soft furnishings, art placement, and evening light calibration complete the home for unhurried living.",
     supportingInfo: ["Final styling", "Snag resolution", "5-year aftercare"],
-    image: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg?auto=compress&cs=tinysrgb&w=1400",
+    image: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
   },
 ];
 

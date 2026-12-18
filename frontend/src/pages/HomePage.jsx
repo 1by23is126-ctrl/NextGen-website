@@ -20,25 +20,25 @@ const HERO_SLIDE_MS = 6500;
 
 const HERO_PLATES = [
   {
-    src: "https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg",
-    title: "Obsidian — A Villa Reimagined",
-    location: "Bengaluru",
-    slug: "obsidian-villa-bengaluru",
-    alt: "Obsidian Villa living room with warm travertine and oak architecture",
+    src: "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
+    title: "Shilpa Vijay's Residence",
+    location: "Nagarbhavi, Bengaluru",
+    slug: "shilpa-vijay-residence",
+    alt: "Shilpa Vijay's Residence living pavilion with staircase, fluted walnut media wall, and warm cove lighting",
   },
   {
-    src: "https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg",
-    title: "Linden — A Sea-Facing Apartment",
-    location: "Worli, Mumbai",
-    slug: "linden-apartment-mumbai",
-    alt: "Linden Apartment sea-facing contemporary living room",
+    src: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
+    title: "Prasad's Residence",
+    location: "Tarikere, Chikkamagaluru",
+    slug: "prasad-residence",
+    alt: "Prasad's Residence living lounge with brass fluted-glass partition and bespoke seating",
   },
   {
-    src: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg",
-    title: "Atelier — Spatial Quietude",
-    location: "New Delhi",
-    slug: "atelier-office-pune",
-    alt: "Minimalist architectural room in warm ivory and natural linen",
+    src: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
+    title: "Shilpa Vijay's Residence",
+    location: "Nagarbhavi, Bengaluru",
+    slug: "shilpa-vijay-residence",
+    alt: "Shilpa Vijay's Residence matte greige modular kitchen with marble backsplash",
   },
 ];
 
@@ -49,29 +49,29 @@ const ATELIER_DISCIPLINES = [
     code: "01",
     title: "Residential Architecture",
     slug: "residential-interiors",
-    note: "Private villas and apartments conceived as one continuous interior work.",
-    image: "https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg",
+    note: "Private residences conceived as one continuous interior work.",
+    image: "/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg",
   },
   {
     code: "02",
     title: "Commercial & Hospitality",
     slug: "commercial-interiors",
-    note: "Studios, workplaces, and coastal dining rooms shaped around human ritual.",
-    image: "https://images.pexels.com/photos/13219418/pexels-photo-13219418.jpeg",
+    note: "Studios, workplaces, and dining rooms shaped around human ritual.",
+    image: "/assets/projects/prasad-residence/05-formal-dining-coffered-ceiling.jpg",
   },
   {
     code: "03",
     title: "Kitchens & Custom Millwork",
     slug: "modular-kitchens",
     note: "Architectural cabinetry and bespoke timber joinery built for daily use.",
-    image: "https://images.pexels.com/photos/7515855/pexels-photo-7515855.png",
+    image: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
   },
   {
     code: "04",
     title: "Turnkey Execution",
     slug: "turnkey-solutions",
     note: "From bare shell to final styling under a single studio contract.",
-    image: "https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg",
+    image: "/assets/projects/prasad-residence/02-living-botanical-relief-wall.jpg",
   },
 ];
 
@@ -81,47 +81,47 @@ const MATERIAL_STUDIES = [
     code: "01",
     name: "Honed Travertine",
     note: "Vein-cut stone honed to absorb glare and age quietly beside warm oak.",
-    image: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=1600",
+    image: "/assets/projects/prasad-residence/03-living-travertine-tv-wall.jpg",
     swatch: "#E4D8C5",
   },
   {
     id: "timber",
     code: "02",
     name: "European Oak & Walnut",
-    note: "Full-height joinery and solid timber furniture scaled to the room.",
-    image: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600",
+    note: "Full-height fluted joinery and solid timber millwork scaled to the room.",
+    image: "/assets/projects/shilpa-vijay-residence/02-living-tv-walnut-showcase.jpg",
     swatch: "#8B6B4A",
   },
   {
     id: "plaster",
     code: "03",
     name: "Lime Plaster & Linen",
-    note: "Mineral surfaces and hand-loomed weaves that soften acoustics and daylight.",
-    image: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg",
+    note: "Mineral surfaces and layered drapery that soften acoustics and daylight.",
+    image: "/assets/projects/shilpa-vijay-residence/08-upper-lounge-study-nook.jpg",
     swatch: "#EFE6D6",
   },
   {
     id: "brass",
     code: "04",
-    name: "Patinated Brass & Deep Gold",
-    note: "Brushed brass hardware paired with dark antique gold patinas and bronze detailing.",
-    image: "https://images.unsplash.com/photo-1618219944342-824e40a13285?w=1600",
+    name: "Patinated Brass & Fluted Glass",
+    note: "Brushed brass framing paired with fluted glass and warm architectural detailing.",
+    image: "/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg",
     swatch: "#7A5415",
   },
 ];
 
 const CLIENT_VOICES = [
   {
-    quote: "They listened more than they spoke. The result is a home that feels like us — only more composed.",
-    author: "Aarav & Ishita Menon",
-    context: "Obsidian Villa · Bengaluru",
-    slug: "obsidian-villa-bengaluru",
+    quote: "Every corner of the house feels effortless — from the staircase lighting to the quiet warmth of the kitchen.",
+    author: "Shilpa & Vijay",
+    context: "Shilpa Vijay's Residence · Nagarbhavi, Bengaluru",
+    slug: "shilpa-vijay-residence",
   },
   {
-    quote: "Every evening the apartment seems to exhale. That is the design.",
-    author: "Karan Shroff",
-    context: "Linden Apartment · Mumbai",
-    slug: "linden-apartment-mumbai",
+    quote: "The fluted glass partition and dining room have become the heart of our home.",
+    author: "Prasad",
+    context: "Prasad's Residence · Tarikere, Chikkamagaluru",
+    slug: "prasad-residence",
   },
 ];
 
@@ -631,20 +631,31 @@ const SelectedWorks = memo(function SelectedWorks({ projects }) {
 
         <SelectedWorkItem project={first} index={0} variant="lead" />
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-y-16 md:gap-x-12 items-start">
-          <SelectedWorkItem
-            project={second}
-            index={1}
-            variant="portrait"
-            className="md:col-span-5"
-          />
-          <SelectedWorkItem
-            project={third}
-            index={2}
-            variant="landscape"
-            className="md:col-span-6 md:col-start-7 md:mt-20 lg:mt-24"
-          />
-        </div>
+        {third ? (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-y-16 md:gap-x-12 items-start">
+            <SelectedWorkItem
+              project={second}
+              index={1}
+              variant="portrait"
+              className="md:col-span-5"
+            />
+            <SelectedWorkItem
+              project={third}
+              index={2}
+              variant="landscape"
+              className="md:col-span-6 md:col-start-7 md:mt-20 lg:mt-24"
+            />
+          </div>
+        ) : (
+          second && (
+            <SelectedWorkItem
+              project={second}
+              index={1}
+              variant="lead"
+              className="mb-0 md:mb-0"
+            />
+          )
+        )}
       </div>
     </section>
   );

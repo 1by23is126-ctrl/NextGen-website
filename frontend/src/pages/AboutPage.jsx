@@ -89,8 +89,8 @@ export default function AboutPage() {
           <div className="lg:col-span-7">
             <ArchitecturalMask immediate className="bg-[#EFE6D6] overflow-hidden">
               <ParallaxImage
-                src={optimizeImageUrl("https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg", 1500, 84)}
-                alt="NextGen Interiors Bengaluru studio residential architecture"
+                src={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg", 1500, 84)}
+                alt="NextGen Interiors — Shilpa Vijay's Residence living and dining architecture"
                 className="aspect-[16/10]"
                 loading="eager"
               />
@@ -132,9 +132,9 @@ export default function AboutPage() {
           <div className="md:col-span-5 md:col-start-8 order-1 md:order-2">
             <ArchitecturalMask delay={0.12} className="bg-[#EFE6D6] overflow-hidden">
               <ParallaxImage
-                src={optimizeImageUrl("https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=1600", 1100, 82)}
-                alt="NextGen Interiors drafting room and architectural studio interior"
-                className="aspect-[4/5]"
+                src={optimizeImageUrl("/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg", 1100, 82)}
+                alt="NextGen Interiors bespoke brass and fluted glass architectural partition"
+                className="aspect-[4/3]"
                 loading="lazy"
               />
             </ArchitecturalMask>

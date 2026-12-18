@@ -11,17 +11,17 @@ import PageMeta from "@/components/site/PageMeta";
 const EDITORIAL_SLOTS = [
   {
     colClass: "md:col-span-10 md:col-start-2",
-    aspectClass: "aspect-[4/3] sm:aspect-[16/10]",
+    aspectClass: "aspect-[4/3] sm:aspect-[16/9]",
     imageWidth: 1800,
     parallax: 0,
     expandInset: "inset(0% 5% 0% 5%)",
   },
   {
-    colClass: "md:col-span-5 md:col-start-1",
-    aspectClass: "aspect-[4/5]",
-    imageWidth: 1200,
-    parallax: 18,
-    expandInset: null,
+    colClass: "md:col-span-9 md:col-start-3",
+    aspectClass: "aspect-[4/3] sm:aspect-[16/9]",
+    imageWidth: 1800,
+    parallax: -14,
+    expandInset: "inset(0% 4% 0% 4%)",
   },
   {
     colClass: "md:col-span-6 md:col-start-7 md:mt-28 lg:mt-40",
@@ -38,9 +38,9 @@ const EDITORIAL_SLOTS = [
     expandInset: "inset(0% 8% 0% 8%)",
   },
   {
-    colClass: "md:col-span-5 md:col-start-2",
-    aspectClass: "aspect-[4/5]",
-    imageWidth: 1200,
+    colClass: "md:col-span-7 md:col-start-2",
+    aspectClass: "aspect-[16/10]",
+    imageWidth: 1400,
     parallax: 16,
     expandInset: null,
   },
@@ -128,11 +128,18 @@ function EditorialProjectFrame({ project, slot, index, basePath }) {
         </motion.div>
 
         {/* Visible cleanly on touch/mobile; discreet hover/focus reveal on desktop */}
-        <div className="mt-3.5 min-h-[20px] flex items-center gap-3 opacity-100 md:opacity-0 [@media(hover:none)]:opacity-100 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity duration-500">
-          <span className="inline-block h-px w-5 bg-[#8C713B] shrink-0" aria-hidden="true" />
-          <span className="font-serif text-base font-light tracking-[-0.01em] leading-snug text-[#10100F]">
-            {project.title}
-          </span>
+        <div className="mt-3.5 min-h-[20px] flex items-center justify-between gap-4 opacity-100 md:opacity-0 [@media(hover:none)]:opacity-100 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 transition-opacity duration-500">
+          <div className="flex items-center gap-3">
+            <span className="inline-block h-px w-5 bg-[#8C713B] shrink-0" aria-hidden="true" />
+            <span className="font-serif text-base font-light tracking-[-0.01em] leading-snug text-[#10100F]">
+              {project.title}
+            </span>
+          </div>
+          {project.location && (
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[#735929]">
+              {project.location}
+            </span>
+          )}
         </div>
       </Link>
     </article>

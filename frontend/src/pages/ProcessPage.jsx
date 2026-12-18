@@ -11,42 +11,42 @@ const STEPS = [
     duration: "Weeks 1 – 3",
     t: "Discovery",
     d: "We spend three weeks understanding how you live before we draw anything. We will ask about your morning routine, your favourite room in any house, and the dealbreakers nobody else has thought to ask about.",
-    img: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1600",
+    img: "/assets/projects/shilpa-vijay-residence/04-foyer-entrance-elevator.jpg",
   },
   {
     n: "02",
     duration: "Weeks 3 – 6",
     t: "Concept",
     d: "A single direction, drawn deeply. We do not present three mood boards as a portfolio. We commit to one architectural idea and defend it.",
-    img: "https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg",
+    img: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
   },
   {
     n: "03",
     duration: "Weeks 6 – 12",
     t: "Design Development",
     d: "Every joint, every section, every finish — drawn, sampled, signed off. Material samples reviewed in our studio, lighting mocked up, furniture proportioned.",
-    img: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1600",
+    img: "/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg",
   },
   {
     n: "04",
     duration: "Weeks 10 – 16",
     t: "Procurement",
     d: "Materials and furnishings curated and ordered from our studio. Lead times protected, stone slabs inspected, and workshop fabrication verified pre-dispatch.",
-    img: "https://images.pexels.com/photos/7515855/pexels-photo-7515855.png",
+    img: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
   },
   {
     n: "05",
     duration: "Weeks 14 – 24",
     t: "Execution",
     d: "Our site team manages every trade — masonry, joinery, electrical, plumbing, and plaster. You receive structured weekly photographic progress.",
-    img: "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600",
+    img: "/assets/projects/prasad-residence/05-formal-dining-coffered-ceiling.jpg",
   },
   {
     n: "06",
     duration: "Final Week",
     t: "Styling & Handover",
     d: "We style the home for you — textiles, books, throws, art, and evening light calibration. You move into a resolved home, not a construction site.",
-    img: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg",
+    img: "/assets/projects/shilpa-vijay-residence/08-upper-lounge-study-nook.jpg",
   },
 ];
 
@@ -87,12 +87,12 @@ export default function ProcessPage() {
           <div className="lg:col-span-8">
             <ArchitecturalMask>
               <BeforeAfter
-                before={optimizeImageUrl("https://images.unsplash.com/photo-1504384308090-c894fdcc538d", 1400, 80)}
-                after={optimizeImageUrl("https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg", 1400, 80)}
-                labelBefore="Shell & Planning"
-                labelAfter="Completed Living Room"
-                altBefore="Architectural planning and bare structural interior"
-                altAfter="Completed NextGen Interiors living room"
+                before={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg", 1400, 80)}
+                after={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg", 1400, 80)}
+                labelBefore="Spatial Framing"
+                labelAfter="Completed Living Pavilion"
+                altBefore="Shilpa Vijay's Residence open-plan living and dining spatial framing"
+                altAfter="Completed NextGen Interiors living pavilion at Shilpa Vijay's Residence"
               />
             </ArchitecturalMask>
           </div>
@@ -104,7 +104,7 @@ export default function ProcessPage() {
           {STEPS.map((s, i) => (
             <div key={s.n} className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-center">
               <div className={`md:col-span-6 ${i % 2 === 1 ? "md:order-2" : ""}`}>
-                <ArchitecturalMask className="aspect-[4/5] bg-[#EFE6D6] overflow-hidden">
+                <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] overflow-hidden">
                   <div className="ngi-image-zoom w-full h-full">
                     <img
                       src={optimizeImageUrl(s.img, 1200, 80)}

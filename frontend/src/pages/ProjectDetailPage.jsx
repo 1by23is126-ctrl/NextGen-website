@@ -83,9 +83,9 @@ function AsymmetricPortraitPlate({ photo }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.06 }}
           transition={{ duration: 0.9, ease: EASING.ARCHITECTURAL }}
-          className="md:col-span-6 md:col-start-2"
+          className="md:col-span-7 md:col-start-2"
         >
-          <div className="aspect-[4/5] w-full overflow-hidden bg-[#DDD5C6]">
+          <div className="aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#DDD5C6]">
             <motion.div
               style={{ y, scale: 1.07 }}
               className="w-full h-full will-change-transform"

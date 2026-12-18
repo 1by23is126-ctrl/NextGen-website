@@ -6,102 +6,75 @@ import { FALLBACK_PROJECTS } from "@/data/catalog";
  * Each project owns an ordered sequence of verified architectural photographs.
  * - First image (`[0]`): Signature photograph shown on Work selection & full-screen project opener.
  * - Remaining images (`[1..n]`): Uninterrupted vertical gallery sequence on the project page.
- *
- * To add, remove, reorder, or replace photographs for any project, simply edit its
- * array in `PROJECT_COLLECTIONS` below.
  */
 export const PROJECT_COLLECTIONS = {
-  "obsidian-villa-bengaluru": [
+  "shilpa-vijay-residence": [
     {
-      src: "https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg",
-      alt: "Obsidian Villa Bengaluru — main living pavilion",
+      src: "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — main living pavilion, staircase, and fluted walnut TV wall",
     },
     {
-      src: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600",
-      alt: "Obsidian Villa Bengaluru — bespoke oak lounge",
+      src: "/assets/projects/shilpa-vijay-residence/02-living-tv-walnut-showcase.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — fluted walnut and marble media wall with illuminated glass display",
     },
     {
-      src: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600",
-      alt: "Obsidian Villa Bengaluru — garden threshold architecture",
-    },
-  ],
-
-  "linden-apartment-mumbai": [
-    {
-      src: "https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg",
-      alt: "Linden Apartment Mumbai — sea-facing living room",
+      src: "/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — open-plan living and dining perspective with sage fluted niche",
     },
     {
-      src: "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg",
-      alt: "Linden Apartment Mumbai — warm ivory salon",
+      src: "/assets/projects/shilpa-vijay-residence/04-foyer-entrance-elevator.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — carved timber main entrance and black marble elevator surround",
     },
     {
-      src: "https://images.unsplash.com/photo-1618219944342-824e40a13285?w=1600",
-      alt: "Linden Apartment Mumbai — sculptural dining room",
+      src: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — matte greige modular kitchen with marble backsplash and cove lighting",
     },
     {
-      src: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1600",
-      alt: "Linden Apartment Mumbai — stone gallery corridor",
-    },
-  ],
-
-  "atelier-office-pune": [
-    {
-      src: "https://images.pexels.com/photos/13219418/pexels-photo-13219418.jpeg",
-      alt: "Atelier Studio Pune — glazed architectural facade",
+      src: "/assets/projects/shilpa-vijay-residence/06-utility-balcony-wet-kitchen.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — utility wet-kitchen balcony with teak open shelving and glass balustrade",
     },
     {
-      src: "https://images.pexels.com/photos/36631701/pexels-photo-36631701.jpeg",
-      alt: "Atelier Studio Pune — open collaborative workspace",
+      src: "/assets/projects/shilpa-vijay-residence/07-balcony-dining-glimpse.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — sunlit utility terrace looking into the formal dining room",
     },
     {
-      src: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1600",
-      alt: "Atelier Studio Pune — blackened steel conference space",
-    },
-    {
-      src: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=1600",
-      alt: "Atelier Studio Pune — teak drafting room",
+      src: "/assets/projects/shilpa-vijay-residence/08-upper-lounge-study-nook.jpg",
+      alt: "Shilpa Vijay's Residence, Nagarbhavi — upper lounge window seat, curved waterfall desk, and backlit shelving",
     },
   ],
 
-  "ivory-kitchen-delhi": [
+  "prasad-residence": [
     {
-      src: "https://images.pexels.com/photos/7515855/pexels-photo-7515855.png",
-      alt: "Ivory Kitchen New Delhi — fluted oak and lacquer cabinetry",
+      src: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
+      alt: "Prasad's Residence, Tarikere — main living lounge with brass fluted-glass screen and botanical relief",
     },
     {
-      src: "https://images.pexels.com/photos/7148841/pexels-photo-7148841.jpeg",
-      alt: "Ivory Kitchen New Delhi — marble island surface",
+      src: "/assets/projects/prasad-residence/02-living-botanical-relief-wall.jpg",
+      alt: "Prasad's Residence, Tarikere — living room feature wall with gold botanical relief and cognac leather seating",
     },
     {
-      src: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1600",
-      alt: "Ivory Kitchen New Delhi — concealed architectural joinery",
-    },
-  ],
-
-  "noir-bedroom-hyderabad": [
-    {
-      src: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=1600",
-      alt: "Noir Master Bedroom Hyderabad — plastered walnut headboard",
+      src: "/assets/projects/prasad-residence/03-living-travertine-tv-wall.jpg",
+      alt: "Prasad's Residence, Tarikere — fluted oak and travertine media wall with floating stone plinth",
     },
     {
-      src: "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600",
-      alt: "Noir Master Bedroom Hyderabad — afternoon reading light",
-    },
-  ],
-
-  "terra-restaurant-goa": [
-    {
-      src: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1600",
-      alt: "Terra Restaurant Goa — restored timber dining hall",
+      src: "/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg",
+      alt: "Prasad's Residence, Tarikere — bespoke brass and fluted-glass architectural room divider",
     },
     {
-      src: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=1600",
-      alt: "Terra Restaurant Goa — limewash walls and cane seating",
+      src: "/assets/projects/prasad-residence/05-formal-dining-coffered-ceiling.jpg",
+      alt: "Prasad's Residence, Tarikere — formal eight-seat dining room beneath a coffered timber ceiling",
     },
     {
-      src: "https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?w=1600",
-      alt: "Terra Restaurant Goa — evening communal dining room",
+      src: "/assets/projects/prasad-residence/06-dining-walnut-crockery-unit.jpg",
+      alt: "Prasad's Residence, Tarikere — custom walnut crockery and display cabinetry with curved detailing",
+    },
+    {
+      src: "/assets/projects/prasad-residence/07-dining-backlit-vanity-console.jpg",
+      alt: "Prasad's Residence, Tarikere — backlit marble dining vanity console with fluted wall panelling and sconces",
+    },
+    {
+      src: "/assets/projects/prasad-residence/08-dining-to-living-vista.jpg",
+      alt: "Prasad's Residence, Tarikere — axial vista from the dining table through the fluted glass screen",
     },
   ],
 };
