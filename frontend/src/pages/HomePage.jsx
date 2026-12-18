@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowUpRight, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
@@ -14,7 +14,9 @@ import {
   RevealText,
 } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
-import BlueprintToReality from "@/components/site/BlueprintToReality";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
+
+const BlueprintToReality = lazy(() => import("@/components/site/BlueprintToReality"));
 
 const HERO_SLIDE_MS = 6500;
 const HERO_CROSSFADE_S = 1.15;
@@ -130,6 +132,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
   plate,
   isActive,
   isFirstPaint,
+  shouldAttachVideo,
   onAdvance,
 }) {
   const videoRef = useRef(null);
@@ -137,7 +140,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
 
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || !plate.video) return undefined;
+    if (!vid || !plate.video || !shouldAttachVideo) return undefined;
 
     if (isActive) {
       advanceTriggeredRef.current = false;
@@ -162,7 +165,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
     }, HERO_CROSSFADE_S * 1000 + 80);
 
     return () => window.clearTimeout(pauseTimer);
-  }, [isActive, plate.video]);
+  }, [isActive, plate.video, shouldAttachVideo]);
 
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
@@ -200,12 +203,12 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
       {plate.video ? (
         <video
           ref={videoRef}
-          src={plate.video}
+          src={shouldAttachVideo ? plate.video : undefined}
           aria-label={plate.alt}
           autoPlay={isActive}
           muted
           playsInline
-          preload="auto"
+          preload={isActive ? "metadata" : "none"}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
           className="absolute inset-0 w-full h-full object-cover"
@@ -231,9 +234,16 @@ const MonographHero = memo(function MonographHero() {
   const stageRef = useRef(null);
   const [plateIdx, setPlateIdx] = useState(0);
   const [hasInteractedOrCycled, setHasInteractedOrCycled] = useState(false);
+  const [preloadSecondary, setPreloadSecondary] = useState(false);
   const [captionInteractive, setCaptionInteractive] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (prefersReducedMotion) return undefined;
+    const id = window.setTimeout(() => setPreloadSecondary(true), 3500);
+    return () => window.clearTimeout(id);
+  }, [prefersReducedMotion]);
 
   const advancePlate = useRef(null);
   advancePlate.current = () => {
@@ -380,6 +390,7 @@ const MonographHero = memo(function MonographHero() {
                 plate={plate}
                 isActive={plateIdx === i}
                 isFirstPaint={!hasInteractedOrCycled}
+                shouldAttachVideo={plateIdx === i || preloadSecondary}
                 onAdvance={() => advancePlate.current?.()}
               />
             ))}
@@ -816,7 +827,7 @@ const AtelierIndex = memo(function AtelierIndex() {
                   onMouseEnter={() => setHovered(idx)}
                   onFocus={() => setHovered(idx)}
                   className={`group py-7 md:py-8 flex items-center justify-between gap-6 transition-opacity duration-300 ${
-                    isActive ? "opacity-100" : "opacity-65 hover:opacity-100"
+                    isActive ? "opacity-100" : "opacity-90 hover:opacity-100"
                   }`}
                 >
                   <div className="flex items-baseline gap-6 md:gap-8 transition-transform duration-500 ease-out group-hover:translate-x-2">
@@ -849,10 +860,8 @@ const AtelierIndex = memo(function AtelierIndex() {
             <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
               <div className="aspect-[4/5] relative overflow-hidden bg-[#EFE6D6]">
                 <AnimatePresence mode="wait">
-                  <motion.img
+                  <motion.div
                     key={active.slug}
-                    src={optimizeImageUrl(active.image, 1000, 82)}
-                    alt={active.title}
                     initial={
                       prefersReducedMotion
                         ? { opacity: 1 }
@@ -861,10 +870,16 @@ const AtelierIndex = memo(function AtelierIndex() {
                     animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0.2 }}
                     transition={{ duration: 0.52, ease: EASING.ARCHITECTURAL }}
-                    className="absolute inset-0 w-full h-full object-cover will-change-transform"
-                    loading="lazy"
-                    decoding="async"
-                  />
+                    className="absolute inset-0 w-full h-full will-change-transform"
+                  >
+                    <ResponsivePicture
+                      src={active.image}
+                      alt={active.title}
+                      sizes="(max-width: 1024px) 100vw, 42vw"
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </motion.div>
                 </AnimatePresence>
                 <div className="absolute inset-0 bg-gradient-to-t from-[#10100F]/80 via-[#10100F]/25 to-transparent pointer-events-none" />
                 <div className="absolute bottom-5 left-5 right-5 flex items-baseline justify-between gap-4 text-white">
@@ -923,10 +938,8 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
             <ArchitecturalMask className="bg-[#EFE6D6]">
               <div className="relative aspect-[5/4] overflow-hidden">
                 <AnimatePresence mode="wait">
-                  <motion.img
+                  <motion.div
                     key={active.id}
-                    src={optimizeImageUrl(active.image, 1200, 82)}
-                    alt={active.name}
                     initial={
                       prefersReducedMotion
                         ? { opacity: 1 }
@@ -935,16 +948,22 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                     animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0.2 }}
                     transition={{ duration: 0.55, ease: EASING.ARCHITECTURAL }}
-                    className="absolute inset-0 w-full h-full object-cover transition-[filter] duration-700 will-change-transform"
-                    style={{
-                      filter:
-                        lightMode === "evening"
-                          ? "brightness(0.76) sepia(0.24) contrast(1.06) saturate(1.12)"
-                          : "brightness(1.02) contrast(1.0)",
-                    }}
-                    loading="lazy"
-                    decoding="async"
-                  />
+                    className="absolute inset-0 w-full h-full will-change-transform"
+                  >
+                    <ResponsivePicture
+                      src={active.image}
+                      alt={active.name}
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      className="w-full h-full object-cover transition-[filter] duration-700"
+                      style={{
+                        filter:
+                          lightMode === "evening"
+                            ? "brightness(0.76) sepia(0.24) contrast(1.06) saturate(1.12)"
+                            : "brightness(1.02) contrast(1.0)",
+                      }}
+                      loading="lazy"
+                    />
+                  </motion.div>
                 </AnimatePresence>
 
                 <div
@@ -1201,7 +1220,9 @@ export default function HomePage() {
       <StudioStatement />
       <SelectedWorks projects={projects} />
       <AtelierIndex />
-      <BlueprintToReality />
+      <Suspense fallback={<div className="min-h-[40vh] bg-[#FCFBF8]" />}>
+        <BlueprintToReality />
+      </Suspense>
       <MaterialsLightStudy />
       <ClientVoiceStage />
       <ContactInvitation />

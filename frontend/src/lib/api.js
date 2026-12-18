@@ -16,6 +16,33 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+const PUBLIC_GET_CACHE = new Map();
+const CACHE_TTL_MS = 60_000;
+const originalGet = api.get.bind(api);
+
+api.get = function cachedGet(url, config = {}) {
+  const isPublicCacheable =
+    (url.startsWith("/projects") || url.startsWith("/blog") || url === "/stats") &&
+    !config.bypassCache;
+
+  if (!isPublicCacheable) {
+    return originalGet(url, config);
+  }
+
+  const key = `${url}::${JSON.stringify(config.params || {})}`;
+  const cached = PUBLIC_GET_CACHE.get(key);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    return cached.promise;
+  }
+
+  const promise = originalGet(url, config).catch((err) => {
+    PUBLIC_GET_CACHE.delete(key);
+    throw err;
+  });
+  PUBLIC_GET_CACHE.set(key, { ts: Date.now(), promise });
+  return promise;
+};
+
 api.interceptors.request.use((config) => {
   const token = typeof window !== "undefined" ? localStorage.getItem("ngi_token") : null;
   if (token) {

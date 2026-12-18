@@ -5,7 +5,11 @@ export default function SmoothScroll() {
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return undefined;
+    const isTouchDevice =
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0 ||
+      window.matchMedia("(pointer: coarse)").matches;
+    if (reducedMotion || isTouchDevice) return undefined;
 
     const lenis = new Lenis({
       duration: 0.9,

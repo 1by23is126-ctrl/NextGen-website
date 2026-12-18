@@ -16,6 +16,7 @@ from typing import List, Optional
 
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends, Response
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr
 from pymongo.errors import ConfigurationError
@@ -320,21 +321,23 @@ async def admin_list_blog(user: dict = Depends(get_current_user)):
 
 
 @api_router.get("/blog", response_model=List[BlogPost])
-async def list_blog(category: Optional[str] = None):
+async def list_blog(response: Response, category: Optional[str] = None, limit: int = 50, offset: int = 0):
     active_db = get_db()
     query = {"published": True}
     if category and category != "all":
         query["category"] = category
-    cursor = active_db.blog_posts.find(query, {"_id": 0}).sort("created_at", -1)
+    cursor = active_db.blog_posts.find(query, {"_id": 0}).sort("created_at", -1).skip(max(0, offset)).limit(min(max(1, limit), 100))
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return [BlogPost(**doc) async for doc in cursor]
 
 
 @api_router.get("/blog/{slug}", response_model=BlogPost)
-async def get_blog(slug: str):
+async def get_blog(slug: str, response: Response):
     active_db = get_db()
     doc = await active_db.blog_posts.find_one({"slug": slug, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return BlogPost(**doc)
 
 
@@ -376,28 +379,36 @@ async def delete_blog(post_id: str, user: dict = Depends(get_current_user)):
 
 # ---------- Projects ----------
 @api_router.get("/projects", response_model=List[Project])
-async def list_projects(category: Optional[str] = None, featured: Optional[bool] = None):
+async def list_projects(response: Response, category: Optional[str] = None, featured: Optional[bool] = None, limit: int = 50, offset: int = 0):
     active_db = get_db()
     query = {}
     if category and category != "all":
         query["category"] = category
     if featured is not None:
         query["featured"] = featured
-    cursor = active_db.projects.find(query, {"_id": 0}).sort("year", -1)
+    cursor = active_db.projects.find(query, {"_id": 0}).sort("year", -1).skip(max(0, offset)).limit(min(max(1, limit), 100))
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return [Project(**doc) async for doc in cursor]
 
 
 @api_router.get("/projects/{slug}", response_model=Project)
-async def get_project(slug: str):
+async def get_project(slug: str, response: Response):
     active_db = get_db()
     doc = await active_db.projects.find_one({"slug": slug}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Project not found")
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return Project(**doc)
 
 
+@api_router.get("/health")
+async def health():
+    return {"status": "ok", "db_ready": db is not None}
+
+
 @api_router.get("/stats")
-async def stats():
+async def stats(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=1200"
     return {
         "projects_completed": 240,
         "years_experience": 12,
@@ -407,6 +418,17 @@ async def stats():
 
 
 app.include_router(api_router)
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 app.add_middleware(
     CORSMiddleware,

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 import { getWorkShowcaseProjects } from "@/data/workMedia";
 import { EASING } from "@/lib/animationConfig";
 import PageMeta from "@/components/site/PageMeta";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 const EDITORIAL_SLOTS = [
   {
@@ -115,13 +115,14 @@ function EditorialProjectFrame({ project, slot, index, basePath }) {
               style={!prefersReducedMotion && slot.parallax !== 0 ? { y, scale: 1.07 } : undefined}
               className="w-full h-full will-change-transform"
             >
-              <img
-                src={optimizeImageUrl(project.leadPhoto?.src || project.cover_image, slot.imageWidth, 86)}
+              <ResponsivePicture
+                src={project.leadPhoto?.src || project.cover_image}
                 alt={project.leadPhoto?.alt || project.title}
+                sizes="(max-width: 768px) 100vw, 85vw"
+                width={slot.imageWidth}
                 className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.025]"
                 loading={index < 2 ? "eager" : "lazy"}
                 fetchPriority={index === 0 ? "high" : undefined}
-                decoding="async"
               />
             </motion.div>
           </motion.div>

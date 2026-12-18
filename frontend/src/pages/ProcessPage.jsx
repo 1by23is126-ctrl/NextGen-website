@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
 import BeforeAfter from "@/components/site/BeforeAfter";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 import { optimizeImageUrl } from "@/lib/utils";
 
 const STEPS = [
@@ -106,12 +107,13 @@ export default function ProcessPage() {
               <div className={`md:col-span-6 ${i % 2 === 1 ? "md:order-2" : ""}`}>
                 <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] overflow-hidden">
                   <div className="ngi-image-zoom w-full h-full">
-                    <img
-                      src={optimizeImageUrl(s.img, 1200, 80)}
+                    <ResponsivePicture
+                      src={s.img}
                       alt={`${s.t} — NextGen Interiors studio stage ${s.n}`}
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                      width={1200}
                       className="w-full h-full object-cover"
                       loading="lazy"
-                      decoding="async"
                     />
                   </div>
                 </ArchitecturalMask>

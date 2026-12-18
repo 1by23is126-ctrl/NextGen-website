@@ -3,11 +3,11 @@ import { useParams, Link, useLocation } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 import { getProjectPhotographs } from "@/data/workMedia";
 import { EASING } from "@/lib/animationConfig";
 import PageMeta from "@/components/site/PageMeta";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 /**
  * Scroll-scrubbed expanding edge-to-edge architectural photograph.
@@ -44,12 +44,13 @@ function ExpandingGalleryPlate({ photo }) {
           style={{ scale }}
           className="aspect-[4/3] sm:aspect-[16/10] md:aspect-[18/9] w-full will-change-transform"
         >
-          <img
-            src={optimizeImageUrl(photo.src, 2000, 86)}
+          <ResponsivePicture
+            src={photo.src}
             alt={photo.alt}
+            sizes="100vw"
+            width={2000}
             className="w-full h-full object-cover"
             loading="lazy"
-            decoding="async"
           />
         </motion.div>
       </motion.div>
@@ -90,12 +91,13 @@ function AsymmetricPortraitPlate({ photo }) {
               style={{ y, scale: 1.07 }}
               className="w-full h-full will-change-transform"
             >
-              <img
-                src={optimizeImageUrl(photo.src, 1400, 86)}
+              <ResponsivePicture
+                src={photo.src}
                 alt={photo.alt}
+                sizes="(max-width: 768px) 100vw, 58vw"
+                width={1400}
                 className="w-full h-full object-cover"
                 loading="lazy"
-                decoding="async"
               />
             </motion.div>
           </div>
@@ -142,12 +144,13 @@ function AsymmetricLandscapePlate({ photo }) {
               style={{ y, scale: 1.07 }}
               className="w-full h-full will-change-transform"
             >
-              <img
-                src={optimizeImageUrl(photo.src, 1600, 86)}
+              <ResponsivePicture
+                src={photo.src}
                 alt={photo.alt}
+                sizes="(max-width: 768px) 100vw, 66vw"
+                width={1600}
                 className="w-full h-full object-cover"
                 loading="lazy"
-                decoding="async"
               />
             </motion.div>
           </div>
@@ -179,12 +182,13 @@ function FullViewportPlate({ photo }) {
     <section ref={ref} className="w-full py-10 sm:py-16 md:py-24">
       <div className="h-[68svh] sm:h-[82svh] md:h-[94svh] w-full overflow-hidden bg-[#DDD5C6]">
         <motion.div style={{ scale }} className="w-full h-full will-change-transform">
-          <img
-            src={optimizeImageUrl(photo.src, 2000, 86)}
+          <ResponsivePicture
+            src={photo.src}
             alt={photo.alt}
+            sizes="100vw"
+            width={2000}
             className="w-full h-full object-cover"
             loading="lazy"
-            decoding="async"
           />
         </motion.div>
       </div>
@@ -349,13 +353,14 @@ export default function ProjectDetailPage() {
               transition={{ duration: 1.45, ease: EASING.ARCHITECTURAL }}
               className="w-full h-full will-change-transform"
             >
-              <img
-                src={optimizeImageUrl(openingPhoto.src, 2000, 86)}
+              <ResponsivePicture
+                src={openingPhoto.src}
                 alt={openingPhoto.alt}
+                sizes="100vw"
+                width={2000}
                 className="w-full h-full object-cover"
                 fetchPriority="high"
                 loading="eager"
-                decoding="async"
               />
             </motion.div>
           </motion.div>

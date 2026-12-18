@@ -68,17 +68,77 @@ export default function AboutPage() {
         description="Founded in Bengaluru in 2013, NextGen Interiors is a thirteen-person interior architecture practice working across India."
       />
 
+      {/* 1. MY TEAM (Leadership) — Top of Studio Page */}
+      <section data-testid="studio-team-section" className="ngi-container pt-12 pb-16 md:pt-18 md:pb-24 lg:pt-20 lg:pb-28">
+        <FadeIn className="mb-14 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <div className="ngi-overline mb-4 text-[#735929]">
+              <ArchitecturalRule immediate />My Team &middot; Leadership
+            </div>
+            <h1 className="ngi-section-heading text-[#10100F]">A studio of thirteen.</h1>
+          </div>
+          <p className="text-sm md:text-base text-[#5E4F3D] max-w-md leading-relaxed">
+            Every project is led directly by our principal architects and senior directors from initial brief through final styling.
+          </p>
+        </FadeIn>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
+          {TEAM.map((m, i) => (
+            <div key={m.name} className={i % 2 === 1 ? "lg:mt-8" : ""}>
+              <ArchitecturalMask immediate delay={i * 0.06} className="aspect-[3/4] bg-[#EFE6D6] overflow-hidden">
+                <div className="ngi-image-zoom w-full h-full">
+                  <img
+                    src={optimizeImageUrl(m.img, 800, 82)}
+                    alt={`${m.name}, ${m.role}`}
+                    className="w-full h-full object-cover md:grayscale md:hover:grayscale-0 transition-all duration-700"
+                    loading={i < 2 ? "eager" : "lazy"}
+                    decoding="async"
+                  />
+                </div>
+              </ArchitecturalMask>
+              <FadeIn delay={i * 0.06}>
+                <h2 className="mt-4 font-serif text-xl md:text-2xl font-normal text-[#10100F]">{m.name}</h2>
+                <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#735929] mt-1">
+                  {m.role}
+                </div>
+              </FadeIn>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. TOTAL NUMBER OF WORKS BAR — Practice Figures on Deep Black */}
+      <section data-testid="studio-stats-bar" className="bg-[#10100F] text-[#E8E2D5] border-y border-[#8C713B]/30">
+        <div className="ngi-container py-20 md:py-24 grid grid-cols-2 md:grid-cols-4 gap-10">
+          {[
+            { n: STUDIO_STATS.projects_completed, s: "+", l: "Projects Completed" },
+            { n: STUDIO_STATS.years_experience, s: "+", l: "Years in Practice" },
+            { n: STUDIO_STATS.cities, s: "", l: "Cities Across India" },
+            { n: STUDIO_STATS.team_members, s: "", l: "People in Studio" },
+          ].map((s, i) => (
+            <FadeIn key={s.l} delay={i * 0.06}>
+              <div className="font-serif text-5xl md:text-6xl font-light text-[#E4C991]">
+                <CountUp to={s.n} suffix={s.s} />
+              </div>
+              <div className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#E8E2D5]/80 mt-3">
+                {s.l}
+              </div>
+            </FadeIn>
+          ))}
+        </div>
+      </section>
+
       {/* Editorial Header on Warm Ivory */}
       <section className="bg-[#E8E2D5] border-b border-[#8C713B]/25">
         <div className="ngi-container pt-12 pb-16 md:pt-18 md:pb-24 lg:pt-20 lg:pb-28">
           <FadeIn>
             <div className="ngi-overline mb-6 text-[#735929]">
-              <ArchitecturalRule immediate />The Studio
+              <ArchitecturalRule />The Studio
             </div>
-            <h1 className="ngi-page-title max-w-5xl text-[#10100F]">
-              <RevealText text="A small studio in Bengaluru, working" immediate delay={0.08} />{" "}
+            <h2 className="ngi-page-title max-w-5xl text-[#10100F]">
+              <RevealText text="A small studio in Bengaluru, working" delay={0.08} />{" "}
               <em className="text-[#735929]">unhurriedly</em>, across India.
-            </h1>
+            </h2>
           </FadeIn>
         </div>
       </section>
@@ -165,66 +225,6 @@ export default function AboutPage() {
               </StaggerItem>
             ))}
           </StaggerGrid>
-        </div>
-      </section>
-
-      {/* Leadership */}
-      <section className="ngi-section ngi-container">
-        <FadeIn className="mb-14 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <div className="ngi-overline mb-4 text-[#735929]">
-              <ArchitecturalRule />Leadership
-            </div>
-            <h2 className="ngi-section-heading text-[#10100F]">A studio of thirteen.</h2>
-          </div>
-          <p className="text-sm md:text-base text-[#5E4F3D] max-w-md leading-relaxed">
-            Every project is led directly by our principal architects and senior directors from initial brief through final styling.
-          </p>
-        </FadeIn>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
-          {TEAM.map((m, i) => (
-            <div key={m.name} className={i % 2 === 1 ? "lg:mt-8" : ""}>
-              <ArchitecturalMask delay={i * 0.08} className="aspect-[3/4] bg-[#EFE6D6] overflow-hidden">
-                <div className="ngi-image-zoom w-full h-full">
-                  <img
-                    src={optimizeImageUrl(m.img, 800, 82)}
-                    alt={`${m.name}, ${m.role}`}
-                    className="w-full h-full object-cover md:grayscale md:hover:grayscale-0 transition-all duration-700"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              </ArchitecturalMask>
-              <FadeIn delay={i * 0.08}>
-                <h3 className="mt-4 font-serif text-xl md:text-2xl font-normal text-[#10100F]">{m.name}</h3>
-                <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#735929] mt-1">
-                  {m.role}
-                </div>
-              </FadeIn>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Practice Figures on Deep Black */}
-      <section className="bg-[#10100F] text-[#E8E2D5] border-y border-[#8C713B]/30">
-        <div className="ngi-container py-20 md:py-24 grid grid-cols-2 md:grid-cols-4 gap-10">
-          {[
-            { n: STUDIO_STATS.projects_completed, s: "+", l: "Projects Completed" },
-            { n: STUDIO_STATS.years_experience, s: "+", l: "Years in Practice" },
-            { n: STUDIO_STATS.cities, s: "", l: "Cities Across India" },
-            { n: STUDIO_STATS.team_members, s: "", l: "People in Studio" },
-          ].map((s, i) => (
-            <FadeIn key={s.l} delay={i * 0.06}>
-              <div className="font-serif text-5xl md:text-6xl font-light text-[#E4C991]">
-                <CountUp to={s.n} suffix={s.s} />
-              </div>
-              <div className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#E8E2D5]/80 mt-3">
-                {s.l}
-              </div>
-            </FadeIn>
-          ))}
         </div>
       </section>
 

@@ -4,14 +4,15 @@ import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "framer-motion";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
-import SmoothScroll from "@/components/site/SmoothScroll";
-import CursorFX from "@/components/site/CursorFX";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
-import WhatsAppButton from "@/components/site/WhatsAppButton";
 import PageLoader from "@/components/site/PageLoader";
 import BrandLogo from "@/components/site/BrandLogo";
 import { EASING } from "@/lib/animationConfig";
+
+const SmoothScroll = lazy(() => import("@/components/site/SmoothScroll"));
+const CursorFX = lazy(() => import("@/components/site/CursorFX"));
+const WhatsAppButton = lazy(() => import("@/components/site/WhatsAppButton"));
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
@@ -125,7 +126,7 @@ function AppShell() {
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
-              transition={{ duration: prefersReducedMotion ? 0.01 : 0.34, ease: EASING.ARCHITECTURAL }}
+              transition={{ duration: prefersReducedMotion ? 0.01 : 0.18, ease: EASING.ARCHITECTURAL }}
             >
               <Routes location={location}>
                 <Route path="/" element={<main><HomePage /></main>} />
@@ -163,7 +164,9 @@ function AppShell() {
       {!isAdminRoute && (
         <>
           <Footer />
-          <WhatsAppButton />
+          <Suspense fallback={null}>
+            <WhatsAppButton />
+          </Suspense>
         </>
       )}
     </>
@@ -176,8 +179,10 @@ function App() {
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
           <AuthProvider>
-            <SmoothScroll />
-            <CursorFX />
+            <Suspense fallback={null}>
+              <SmoothScroll />
+              <CursorFX />
+            </Suspense>
             <PageLoader />
             <Toaster
               position="bottom-center"

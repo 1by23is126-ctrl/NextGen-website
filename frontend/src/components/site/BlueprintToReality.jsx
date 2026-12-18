@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { EASING } from "@/lib/animationConfig";
 import { ArchitecturalRule, RevealText } from "@/components/site/Motion";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 const PROCESS_STEPS = [
   {
@@ -178,10 +179,8 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                 <div className="p-2 bg-[#FFFFFF]">
                   <div className="relative aspect-[16/9] max-h-[38vh] w-full overflow-hidden bg-[#EFE6D6]">
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.img
+                      <motion.div
                         key={activeProcessStep.number}
-                        src={activeProcessStep.image}
-                        alt={`${activeProcessStep.eyebrow}: ${activeProcessStep.title}`}
                         initial={
                           shouldReduceMotion
                             ? { opacity: 1 }
@@ -190,10 +189,16 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                         animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.2 }}
                         transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
-                        className="absolute inset-0 h-full w-full object-cover will-change-transform"
-                        loading="lazy"
-                        decoding="async"
-                      />
+                        className="absolute inset-0 h-full w-full will-change-transform"
+                      >
+                        <ResponsivePicture
+                          src={activeProcessStep.image}
+                          alt={`${activeProcessStep.eyebrow}: ${activeProcessStep.title}`}
+                          sizes="(max-width: 1024px) 100vw, 55vw"
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      </motion.div>
                     </AnimatePresence>
 
                     {/* Architectural corner drafting registration marks in Gold */}

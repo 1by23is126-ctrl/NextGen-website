@@ -9,6 +9,7 @@ import {
   useTransform,
 } from "framer-motion";
 import { DURATIONS, EASING, SCROLL_MARGINS, STAGGER } from "../../lib/animationConfig";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 /**
  * Editorial scroll-triggered reveal with GPU-composited y + opacity.
@@ -316,6 +317,7 @@ export const ParallaxImage = React.memo(function ParallaxImage({
   className = "",
   imgClassName = "",
   loading = "lazy",
+  sizes = "(max-width: 768px) 100vw, 60vw",
 }) {
   const ref = useRef(null);
   const prefersReducedMotion = useReducedMotion();
@@ -327,14 +329,19 @@ export const ParallaxImage = React.memo(function ParallaxImage({
 
   return (
     <div ref={ref} className={`ngi-image-zoom relative overflow-hidden ${className}`}>
-      <motion.img
-        src={src}
-        alt={alt}
+      <motion.div
         style={{ y, scale: 1.07 }}
-        className={`w-full h-full object-cover will-change-transform ${imgClassName}`}
-        loading={loading}
-        decoding="async"
-      />
+        className="w-full h-full will-change-transform"
+      >
+        <ResponsivePicture
+          src={src}
+          alt={alt}
+          sizes={sizes}
+          className={`w-full h-full object-cover ${imgClassName}`}
+          loading={loading}
+          decoding="async"
+        />
+      </motion.div>
     </div>
   );
 });
