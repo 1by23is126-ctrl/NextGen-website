@@ -134,7 +134,6 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
 }) {
   const videoRef = useRef(null);
   const advanceTriggeredRef = useRef(false);
-  const [videoReady, setVideoReady] = useState(false);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -198,32 +197,27 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
       style={{ zIndex: isActive ? 2 : 1 }}
       className="absolute inset-0 w-full h-full will-change-[opacity,transform]"
     >
-      {/* Always-present high-res architectural poster underneath so frame 0 is never blank */}
-      <img
-        src={optimizeImageUrl(plate.src, 1920, 84)}
-        alt={plate.alt}
-        className="absolute inset-0 w-full h-full object-cover"
-        loading="eager"
-        decoding="async"
-        fetchPriority={isActive ? "high" : "auto"}
-      />
-
-      {plate.video && (
+      {plate.video ? (
         <video
           ref={videoRef}
           src={plate.video}
-          poster={optimizeImageUrl(plate.src, 1920, 84)}
           aria-label={plate.alt}
+          autoPlay={isActive}
           muted
           playsInline
           preload="auto"
-          onCanPlay={() => setVideoReady(true)}
-          onPlaying={() => setVideoReady(true)}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
-            videoReady ? "opacity-100" : "opacity-0"
-          }`}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      ) : (
+        <img
+          src={optimizeImageUrl(plate.src, 1920, 84)}
+          alt={plate.alt}
+          className="absolute inset-0 w-full h-full object-cover"
+          loading="eager"
+          decoding="async"
+          fetchPriority={isActive ? "high" : "auto"}
         />
       )}
     </motion.div>
