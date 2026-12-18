@@ -17,28 +17,24 @@ import PageMeta from "@/components/site/PageMeta";
 import BlueprintToReality from "@/components/site/BlueprintToReality";
 
 const HERO_SLIDE_MS = 6500;
+const HERO_CROSSFADE_S = 1.15;
 
 const HERO_PLATES = [
   {
     src: "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
+    video: "/assets/projects/shilpa-vijay-residence/hero-walkthrough.mp4",
     title: "Shilpa Vijay's Residence",
     location: "Nagarbhavi, Bengaluru",
     slug: "shilpa-vijay-residence",
-    alt: "Shilpa Vijay's Residence living pavilion with staircase, fluted walnut media wall, and warm cove lighting",
+    alt: "Shilpa Vijay's Residence architectural walkthrough — living pavilion, staircase, and fluted walnut media wall",
   },
   {
     src: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
+    video: "/assets/projects/prasad-residence/hero-walkthrough.mp4",
     title: "Prasad's Residence",
     location: "Tarikere, Chikkamagaluru",
     slug: "prasad-residence",
-    alt: "Prasad's Residence living lounge with brass fluted-glass partition and bespoke seating",
-  },
-  {
-    src: "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
-    title: "Shilpa Vijay's Residence",
-    location: "Nagarbhavi, Bengaluru",
-    slug: "shilpa-vijay-residence",
-    alt: "Shilpa Vijay's Residence matte greige modular kitchen with marble backsplash",
+    alt: "Prasad's Residence architectural walkthrough — living lounge with brass fluted-glass partition and bespoke seating",
   },
 ];
 
@@ -128,13 +124,128 @@ const CLIENT_VOICES = [
 const CITIES = ["BENGALURU", "MUMBAI", "NEW DELHI", "HYDERABAD", "PUNE", "GOA"];
 
 /* -------------------------------------------------------------------------- */
+/* PERSISTENT HERO PLATE (ZERO-FLASH GPU CROSSFADE FOR VIDEO & PHOTOGRAPHY)   */
+/* -------------------------------------------------------------------------- */
+const HeroMediaPlate = memo(function HeroMediaPlate({
+  plate,
+  isActive,
+  isFirstPaint,
+  onAdvance,
+}) {
+  const videoRef = useRef(null);
+  const advanceTriggeredRef = useRef(false);
+  const [videoReady, setVideoReady] = useState(false);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !plate.video) return undefined;
+
+    if (isActive) {
+      advanceTriggeredRef.current = false;
+      if (vid.readyState >= 2 && vid.currentTime > 0.15) {
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata is ready
+        }
+      }
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
+      return undefined;
+    }
+
+    const pauseTimer = window.setTimeout(() => {
+      if (videoRef.current) {
+        videoRef.current.pause();
+      }
+    }, HERO_CROSSFADE_S * 1000 + 80);
+
+    return () => window.clearTimeout(pauseTimer);
+  }, [isActive, plate.video]);
+
+  const handleTimeUpdate = () => {
+    const vid = videoRef.current;
+    if (!vid || !isActive || advanceTriggeredRef.current) return;
+    if (Number.isFinite(vid.duration) && vid.duration > 2) {
+      const remaining = vid.duration - vid.currentTime;
+      if (remaining <= HERO_CROSSFADE_S) {
+        advanceTriggeredRef.current = true;
+        onAdvance();
+      }
+    }
+  };
+
+  const handleEnded = () => {
+    if (!isActive || advanceTriggeredRef.current) return;
+    advanceTriggeredRef.current = true;
+    onAdvance();
+  };
+
+  return (
+    <motion.div
+      aria-hidden={!isActive}
+      initial={false}
+      animate={{
+        opacity: isActive ? 1 : 0,
+        scale: isActive ? 1 : 1.025,
+      }}
+      transition={{
+        opacity: { duration: isFirstPaint && isActive ? 0 : HERO_CROSSFADE_S, ease: EASING.ARCHITECTURAL },
+        scale: { duration: isFirstPaint && isActive ? 0 : 1.45, ease: EASING.ARCHITECTURAL },
+      }}
+      style={{ zIndex: isActive ? 2 : 1 }}
+      className="absolute inset-0 w-full h-full will-change-[opacity,transform]"
+    >
+      {/* Always-present high-res architectural poster underneath so frame 0 is never blank */}
+      <img
+        src={optimizeImageUrl(plate.src, 1920, 84)}
+        alt={plate.alt}
+        className="absolute inset-0 w-full h-full object-cover"
+        loading="eager"
+        decoding="async"
+        fetchPriority={isActive ? "high" : "auto"}
+      />
+
+      {plate.video && (
+        <video
+          ref={videoRef}
+          src={plate.video}
+          poster={optimizeImageUrl(plate.src, 1920, 84)}
+          aria-label={plate.alt}
+          muted
+          playsInline
+          preload="auto"
+          onCanPlay={() => setVideoReady(true)}
+          onPlaying={() => setVideoReady(true)}
+          onTimeUpdate={handleTimeUpdate}
+          onEnded={handleEnded}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+            videoReady ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      )}
+    </motion.div>
+  );
+});
+
+/* -------------------------------------------------------------------------- */
 /* HERO: ALABASTER MONOGRAPH + SCROLL-EXPANDING PLATE                         */
 /* -------------------------------------------------------------------------- */
 const MonographHero = memo(function MonographHero() {
   const stageRef = useRef(null);
   const [plateIdx, setPlateIdx] = useState(0);
+  const [hasInteractedOrCycled, setHasInteractedOrCycled] = useState(false);
+  const [captionInteractive, setCaptionInteractive] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+
+  const advancePlate = useRef(null);
+  advancePlate.current = () => {
+    setHasInteractedOrCycled(true);
+    setPlateIdx((p) => (p + 1) % HERO_PLATES.length);
+  };
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -143,13 +254,15 @@ const MonographHero = memo(function MonographHero() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
+  // Safety fallback timer in case autoplay is blocked or plate is a still image
   useEffect(() => {
     if (prefersReducedMotion) return undefined;
-    const id = window.setInterval(() => {
-      setPlateIdx((p) => (p + 1) % HERO_PLATES.length);
-    }, HERO_SLIDE_MS);
-    return () => window.clearInterval(id);
-  }, [prefersReducedMotion]);
+    const duration = HERO_PLATES[plateIdx]?.video ? 16500 : HERO_SLIDE_MS;
+    const id = window.setTimeout(() => {
+      advancePlate.current?.();
+    }, duration);
+    return () => window.clearTimeout(id);
+  }, [plateIdx, prefersReducedMotion]);
 
   const { scrollYProgress } = useScroll({
     target: stageRef,
@@ -173,6 +286,12 @@ const MonographHero = memo(function MonographHero() {
   const imgScale = useTransform(scrollYProgress, [0, 0.78], [1.1, 1]);
   const overlayCaptionOpacity = useTransform(scrollYProgress, [0.55, 0.85], [0, 1]);
   const scrimOpacity = useTransform(scrollYProgress, [0.42, 0.82], [0, 1]);
+
+  useEffect(() => {
+    return scrollYProgress.on("change", (v) => {
+      setCaptionInteractive(v > 0.55);
+    });
+  }, [scrollYProgress]);
 
   const activePlate = HERO_PLATES[plateIdx];
 
@@ -261,45 +380,45 @@ const MonographHero = memo(function MonographHero() {
             style={{ scale: imgScale }}
             className="relative w-full h-full will-change-transform bg-[#EFE6D6]"
           >
-            <AnimatePresence mode="sync">
-              <motion.img
-                key={activePlate.src}
-                src={optimizeImageUrl(activePlate.src, 1920, 82)}
-                alt={activePlate.alt}
-                initial={{ opacity: 0, clipPath: "inset(6% 0% 0% 0%)", scale: 1.04 }}
-                animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{
-                  opacity: { duration: 0.9, ease: EASING.SUBTLE },
-                  clipPath: { duration: 1.0, ease: EASING.ARCHITECTURAL },
-                  scale: { duration: 6.5, ease: "linear" },
-                }}
-                className="absolute inset-0 w-full h-full object-cover"
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
+            {HERO_PLATES.map((plate, i) => (
+              <HeroMediaPlate
+                key={`${plate.slug}-${i}`}
+                plate={plate}
+                isActive={plateIdx === i}
+                isFirstPaint={!hasInteractedOrCycled}
+                onAdvance={() => advancePlate.current?.()}
               />
-            </AnimatePresence>
+            ))}
 
             <motion.div
               style={{ opacity: scrimOpacity }}
-              className="pointer-events-none absolute inset-0 ngi-hero-bottom-scrim"
+              className="pointer-events-none absolute inset-0 z-10 ngi-hero-bottom-scrim"
             />
           </motion.div>
 
           {/* Revealed Full-Bleed Caption */}
           <motion.div
             style={{ opacity: overlayCaptionOpacity }}
-            className="absolute inset-x-0 bottom-0 z-20 ngi-container pb-10 md:pb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-[#F7F4EF]"
+            className={`absolute inset-x-0 bottom-0 z-20 ngi-container pb-10 md:pb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-[#F7F4EF] ${
+              captionInteractive ? "pointer-events-auto" : "pointer-events-none"
+            }`}
           >
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#F7F4EF]/90 mb-2">
-                Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}
-              </div>
-              <div className="font-serif text-2xl sm:text-3xl md:text-5xl font-light text-[#F7F4EF]">
-                {activePlate.title}
-              </div>
-            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activePlate.slug}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.45, ease: EASING.ARCHITECTURAL }}
+              >
+                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#F7F4EF]/90 mb-2">
+                  Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}
+                </div>
+                <div className="font-serif text-2xl sm:text-3xl md:text-5xl font-light text-[#F7F4EF]">
+                  {activePlate.title}
+                </div>
+              </motion.div>
+            </AnimatePresence>
             <Link
               to={`/portfolio/${activePlate.slug}`}
               className="magnetic ngi-button-primary gap-3 w-fit border border-[#F7F4EF]/25"
@@ -382,9 +501,12 @@ const MonographHero = memo(function MonographHero() {
             <div className="flex items-center gap-1.5">
               {HERO_PLATES.map((pl, i) => (
                 <button
-                  key={pl.slug}
+                  key={`${pl.slug}-${i}`}
                   type="button"
-                  onClick={() => setPlateIdx(i)}
+                  onClick={() => {
+                    setHasInteractedOrCycled(true);
+                    setPlateIdx(i);
+                  }}
                   aria-label={`Show plate ${i + 1}: ${pl.title}`}
                   className="py-3 px-0.5 flex items-center focus-visible:outline-none group"
                 >
