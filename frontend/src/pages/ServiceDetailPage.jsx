@@ -6,7 +6,7 @@ import PageMeta from "@/components/site/PageMeta";
 import { SERVICES } from "@/data/services";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -83,11 +83,13 @@ export default function ServiceDetailPage() {
       <section className="ngi-container mb-20 md:mb-28">
         <ArchitecturalMask immediate className="aspect-[16/9] bg-[#EFE6D6] overflow-hidden">
           <div className="ngi-image-zoom w-full h-full">
-            <img
-              src={optimizeImageUrl(service.image, 1600, 82)}
+            <ResponsivePicture
+              src={service.image}
               alt={service.title}
+              sizes="(max-width: 1280px) 100vw, 1280px"
               className="w-full h-full object-cover"
               loading="eager"
+              fetchPriority="high"
               decoding="async"
             />
           </div>
@@ -201,9 +203,10 @@ export default function ServiceDetailPage() {
               <Link key={p.slug} to={`/portfolio/${p.slug}`} className="group block">
                 <ArchitecturalMask delay={i * 0.08} className="aspect-[4/5] bg-[#EFE6D6] overflow-hidden">
                   <div className="ngi-image-zoom w-full h-full">
-                    <img
-                      src={optimizeImageUrl(p.cover_image, 800, 80)}
+                    <ResponsivePicture
+                      src={p.cover_image}
                       alt={p.title}
+                      sizes="(max-width: 768px) 100vw, 33vw"
                       className="w-full h-full object-cover"
                       loading="lazy"
                       decoding="async"

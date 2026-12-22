@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Check, ArrowRight, ArrowUpRight, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api, formatApiError } from "@/lib/api";
@@ -110,7 +110,7 @@ export default function ConsultationPage() {
     if (advanceTimer.current) window.clearTimeout(advanceTimer.current);
     advanceTimer.current = window.setTimeout(() => {
       setStep((s) => Math.min(STEPS.length, s + 1));
-    }, 240);
+    }, 140);
   };
 
   const submit = async (e) => {
@@ -235,7 +235,7 @@ export default function ConsultationPage() {
                   aria-valuenow={Math.min(step + 1, totalSteps)}
                   className="h-[2px] bg-[#EFE6D6] relative overflow-hidden"
                 >
-                  <motion.div
+                  <m.div
                     className="absolute left-0 top-0 h-full w-full bg-[#7A5415] origin-left"
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: progress / 100 }}
@@ -247,12 +247,12 @@ export default function ConsultationPage() {
 
             <AnimatePresence mode="wait">
               {!done && step < STEPS.length && (
-                <motion.div
+                <m.div
                   key={`step-${step}`}
-                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
-                  transition={{ duration: 0.3 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -16 }}
+                  transition={{ duration: 0.18 }}
                   className="flex-1 flex flex-col justify-between"
                 >
                   <div>
@@ -303,16 +303,16 @@ export default function ConsultationPage() {
                       </button>
                     )}
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {!done && step === STEPS.length && (
-                <motion.form
+                <m.form
                   key="step-final"
                   initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ duration: 0.25 }}
                   onSubmit={submit}
                   noValidate
                   className="flex-1"
@@ -447,15 +447,15 @@ export default function ConsultationPage() {
                       <ArrowRight size={14} />
                     </button>
                   </div>
-                </motion.form>
+                </m.form>
               )}
 
               {done && (
-                <motion.div
+                <m.div
                   key="done"
                   initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.98 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.45 }}
+                  transition={{ duration: 0.4 }}
                   className="flex-1 flex flex-col items-start justify-center"
                   data-testid="consult-success"
                 >
@@ -477,7 +477,7 @@ export default function ConsultationPage() {
                       Read the Journal
                     </Link>
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { MoveHorizontal } from "lucide-react";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 export default function BeforeAfter({
   before,
@@ -11,8 +12,9 @@ export default function BeforeAfter({
   altAfter = "Completed interior transformation",
 }) {
   const [pos, setPos] = useState(50);
+  const [isDragging, setIsDragging] = useState(false);
   const ref = useRef(null);
-  const dragging = useRef(false);
+  const cachedRect = useRef(null);
   const autoDemo = useRef(true);
   const timeouts = useRef([]);
   const prefersReducedMotion = useReducedMotion();
@@ -41,6 +43,14 @@ export default function BeforeAfter({
     return () => timeouts.current.forEach((id) => window.clearTimeout(id));
   }, [prefersReducedMotion]);
 
+  useEffect(() => {
+    const invalidate = () => {
+      cachedRect.current = null;
+    };
+    window.addEventListener("resize", invalidate, { passive: true });
+    return () => window.removeEventListener("resize", invalidate);
+  }, []);
+
   const stopAuto = () => {
     if (!autoDemo.current) return;
     autoDemo.current = false;
@@ -50,24 +60,33 @@ export default function BeforeAfter({
 
   const move = (clientX) => {
     if (!ref.current || clientX == null) return;
-    const rect = ref.current.getBoundingClientRect();
+    if (!cachedRect.current) {
+      cachedRect.current = ref.current.getBoundingClientRect();
+    }
+    const rect = cachedRect.current;
+    if (!rect.width) return;
     const x = ((clientX - rect.left) / rect.width) * 100;
     setPos(Math.max(0, Math.min(100, x)));
   };
 
-  const onDown = (e) => {
+  const onPointerDown = (e) => {
     stopAuto();
-    dragging.current = true;
-    move(e.clientX ?? e.touches?.[0]?.clientX);
+    cachedRect.current = ref.current?.getBoundingClientRect() || null;
+    setIsDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    move(e.clientX);
   };
 
-  const onMove = (e) => {
-    if (!dragging.current) return;
-    move(e.clientX ?? e.touches?.[0]?.clientX);
+  const onPointerMove = (e) => {
+    if (!isDragging) return;
+    move(e.clientX);
   };
 
-  const onUp = () => {
-    dragging.current = false;
+  const onPointerUp = (e) => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    cachedRect.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
   };
 
   const onKeyDown = (e) => {
@@ -91,43 +110,43 @@ export default function BeforeAfter({
       aria-valuemax={100}
       aria-valuenow={Math.round(pos)}
       data-testid="before-after-slider"
-      onMouseDown={onDown}
-      onMouseMove={onMove}
-      onMouseUp={onUp}
-      onMouseLeave={onUp}
-      onTouchStart={onDown}
-      onTouchMove={onMove}
-      onTouchEnd={onUp}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
+      style={{ touchAction: "pan-y" }}
       className="relative w-full aspect-[16/10] overflow-hidden select-none cursor-ew-resize bg-[#EFE6D6] rounded-[2px] border border-[#D7C7AE]"
     >
-      <img
+      <ResponsivePicture
         src={after}
         alt={altAfter}
-        className="absolute inset-0 w-full h-full object-cover"
+        sizes="(max-width: 1024px) 100vw, 66vw"
+        pictureClassName="absolute inset-0 w-full h-full"
+        className="w-full h-full object-cover"
         loading="lazy"
-        decoding="async"
       />
       <div
         className="absolute inset-0 overflow-hidden"
         style={{
           clipPath: `inset(0 ${100 - pos}% 0 0)`,
-          transition: dragging.current || prefersReducedMotion ? "none" : "clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: isDragging || prefersReducedMotion ? "none" : "clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
-        <img
+        <ResponsivePicture
           src={before}
           alt={altBefore}
-          className="absolute inset-0 w-full h-full object-cover grayscale contrast-105"
+          sizes="(max-width: 1024px) 100vw, 66vw"
+          pictureClassName="absolute inset-0 w-full h-full"
+          className="w-full h-full object-cover grayscale contrast-105"
           loading="lazy"
-          decoding="async"
         />
       </div>
       <div
         className="absolute top-0 bottom-0 w-px bg-[#FCFBF8] shadow-[0_0_0_1px_rgba(36,30,24,0.28)]"
         style={{
           left: `${pos}%`,
-          transition: dragging.current || prefersReducedMotion ? "none" : "left 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: isDragging || prefersReducedMotion ? "none" : "left 0.35s cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       >
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-[2px] bg-[#FCFBF8] border border-[#D7C7AE] flex items-center justify-center shadow-md">

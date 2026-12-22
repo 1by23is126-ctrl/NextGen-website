@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import { whatsappUrl } from "@/data/business";
-import { AnimatePresence, motion, useScroll, useMotionValueEvent, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useScroll, useMotionValueEvent, useReducedMotion } from "framer-motion";
 
 export default function WhatsAppButton() {
   const [visible, setVisible] = useState(false);
@@ -14,7 +14,8 @@ export default function WhatsAppButton() {
     pathname.startsWith("/portfolio") || pathname.startsWith("/work");
 
   useMotionValueEvent(scrollY, "change", (latest) => {
-    setVisible(latest > 320);
+    const next = latest > 320;
+    setVisible((prev) => (prev === next ? prev : next));
   });
 
   if (hideOnWork) return null;
@@ -22,7 +23,7 @@ export default function WhatsAppButton() {
   return (
     <AnimatePresence>
       {visible && (
-        <motion.a
+        <m.a
           key="whatsapp-fab"
           data-testid="floating-whatsapp"
           href={whatsappUrl()}
@@ -41,7 +42,7 @@ export default function WhatsAppButton() {
           <span className="hidden md:block absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-[#FFFFFF] text-[#241E18] border border-[#D7C7AE] text-[10px] font-semibold tracking-[0.2em] uppercase px-3.5 py-2 whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300 pointer-events-none rounded-[2px] shadow-sm">
             Chat on WhatsApp
           </span>
-        </motion.a>
+        </m.a>
       )}
     </AnimatePresence>
   );

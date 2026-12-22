@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  motion,
+  m,
   useInView,
   useMotionValue,
   useReducedMotion,
@@ -24,7 +24,7 @@ export const FadeIn = React.memo(function FadeIn({
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` }}
@@ -36,12 +36,12 @@ export const FadeIn = React.memo(function FadeIn({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 });
 
 /**
- * Masked architectural word-by-word headline reveal.
+ * Masked architectural word-by-word headline reveal (compositor-only, bounded layers).
  */
 export const RevealText = React.memo(function RevealText({
   text,
@@ -55,26 +55,26 @@ export const RevealText = React.memo(function RevealText({
   const prefersReducedMotion = useReducedMotion();
   const active = immediate || inView;
 
+  if (prefersReducedMotion) {
+    return <span className={`inline-block ${className}`}>{text}</span>;
+  }
+
   return (
     <span ref={ref} className={`inline-block ${className}`} aria-label={text}>
       {words.map((w, i) => (
         <span key={`${w}-${i}`} className="inline-block overflow-hidden align-bottom mr-[0.25em]">
-          <motion.span
-            initial={{ y: prefersReducedMotion ? "0%" : "112%", opacity: prefersReducedMotion ? 1 : 0.2 }}
-            animate={
-              active
-                ? { y: "0%", opacity: 1 }
-                : { y: prefersReducedMotion ? "0%" : "112%", opacity: prefersReducedMotion ? 1 : 0.2 }
-            }
+          <m.span
+            initial={{ y: "105%", opacity: 0.2 }}
+            animate={active ? { y: "0%", opacity: 1 } : { y: "105%", opacity: 0.2 }}
             transition={{
-              duration: prefersReducedMotion ? 0.01 : DURATIONS.MEDIUM / 1000,
+              duration: DURATIONS.MEDIUM / 1000,
               ease: EASING.ARCHITECTURAL,
-              delay: prefersReducedMotion ? 0 : delay + i * STAGGER.TIGHT,
+              delay: delay + i * STAGGER.TIGHT,
             }}
-            className="inline-block will-change-transform"
+            className="inline-block"
           >
             {w}
-          </motion.span>
+          </m.span>
         </span>
       ))}
     </span>
@@ -82,46 +82,38 @@ export const RevealText = React.memo(function RevealText({
 });
 
 /**
- * Architectural image curtain reveal: smooth clip-path wipe paired with subtle scale settle.
+ * Architectural image curtain reveal: GPU-composited opacity + gentle settle without paint-heavy clip-path churn.
  */
 export const ArchitecturalMask = React.memo(function ArchitecturalMask({
   children,
   delay = 0,
-  direction = "up",
   className = "",
   immediate = false,
 }) {
   const prefersReducedMotion = useReducedMotion();
-
-  const hiddenClip =
-    direction === "left"
-      ? "inset(0% 100% 0% 0%)"
-      : direction === "right"
-        ? "inset(0% 0% 0% 100%)"
-        : "inset(14% 0% 0% 0%)";
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
   }
 
   return (
-    <motion.div
-      initial={{ clipPath: hiddenClip, opacity: 0.45 }}
+    <m.div
+      initial={{ opacity: 0.25, y: 14 }}
       {...(immediate
-        ? { animate: { clipPath: "inset(0% 0% 0% 0%)", opacity: 1 } }
+        ? { animate: { opacity: 1, y: 0 } }
         : {
-            whileInView: { clipPath: "inset(0% 0% 0% 0%)", opacity: 1 },
+            whileInView: { opacity: 1, y: 0 },
             viewport: { once: true, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` },
           })}
       transition={{
-        duration: DURATIONS.SLOW / 1000,
+        duration: DURATIONS.MEDIUM / 1000,
         ease: EASING.ARCHITECTURAL,
         delay,
       }}
       className={`overflow-hidden ${className}`}
     >
-      <motion.div
-        initial={{ scale: 1.08 }}
+      <m.div
+        initial={{ scale: 1.035 }}
         {...(immediate
           ? { animate: { scale: 1 } }
           : {
@@ -129,15 +121,15 @@ export const ArchitecturalMask = React.memo(function ArchitecturalMask({
               viewport: { once: true, amount: 0.06, margin: `${SCROLL_MARGINS.LATE}px` },
             })}
         transition={{
-          duration: (DURATIONS.SLOW + 250) / 1000,
+          duration: DURATIONS.SLOW / 1000,
           ease: EASING.ARCHITECTURAL,
           delay,
         }}
-        className="w-full h-full will-change-transform"
+        className="w-full h-full"
       >
         {children}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 });
 
@@ -156,7 +148,7 @@ export const ArchitecturalRule = React.memo(function ArchitecturalRule({
   }
 
   return (
-    <motion.span
+    <m.span
       aria-hidden="true"
       initial={{ scaleX: 0 }}
       {...(immediate
@@ -187,7 +179,7 @@ export const StaggerGrid = React.memo(function StaggerGrid({
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={prefersReducedMotion ? "visible" : "hidden"}
       whileInView="visible"
       viewport={{ once: true, amount: 0.08, margin: `${SCROLL_MARGINS.LATE}px` }}
@@ -202,7 +194,7 @@ export const StaggerGrid = React.memo(function StaggerGrid({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 });
 
@@ -210,7 +202,7 @@ export const StaggerItem = React.memo(function StaggerItem({ children, className
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       variants={{
         hidden: { opacity: 0, y: 20 },
         visible: {
@@ -225,7 +217,7 @@ export const StaggerItem = React.memo(function StaggerItem({ children, className
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 });
 
@@ -253,7 +245,7 @@ export const CursorTiltFrame = React.memo(function CursorTiltFrame({
   }
 
   return (
-    <motion.div
+    <m.div
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const nx = (e.clientX - rect.left) / rect.width - 0.5;
@@ -266,10 +258,10 @@ export const CursorTiltFrame = React.memo(function CursorTiltFrame({
         my.set(0);
       }}
       style={{ x: smoothX, y: smoothY }}
-      className={`will-change-transform ${className}`}
+      className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 });
 
@@ -325,13 +317,13 @@ export const ParallaxImage = React.memo(function ParallaxImage({
     target: ref,
     offset: ["start end", "end start"],
   });
-  const y = useTransform(scrollYProgress, [0, 1], prefersReducedMotion ? [0, 0] : [-22, 22]);
+  const y = useTransform(scrollYProgress, [0, 1], prefersReducedMotion ? [0, 0] : [-12, 12]);
 
   return (
     <div ref={ref} className={`ngi-image-zoom relative overflow-hidden ${className}`}>
-      <motion.div
-        style={{ y, scale: 1.07 }}
-        className="w-full h-full will-change-transform"
+      <m.div
+        style={prefersReducedMotion ? undefined : { y, scale: 1.03 }}
+        className="w-full h-full"
       >
         <ResponsivePicture
           src={src}
@@ -341,7 +333,7 @@ export const ParallaxImage = React.memo(function ParallaxImage({
           loading={loading}
           decoding="async"
         />
-      </motion.div>
+      </m.div>
     </div>
   );
 });

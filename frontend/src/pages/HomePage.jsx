@@ -1,9 +1,9 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowUpRight, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
+import { getLocalImageMeta, optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 import { EASING } from "@/lib/animationConfig";
 import {
@@ -19,24 +19,26 @@ import ResponsivePicture from "@/components/site/ResponsiveImage";
 const BlueprintToReality = lazy(() => import("@/components/site/BlueprintToReality"));
 
 const HERO_SLIDE_MS = 6500;
-const HERO_CROSSFADE_S = 1.15;
+const HERO_CROSSFADE_S = 1.0;
 
 const HERO_PLATES = [
-  {
-    src: "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
-    video: "/assets/projects/shilpa-vijay-residence/hero-walkthrough.mp4",
-    title: "Shilpa Vijay's Residence",
-    location: "Nagarbhavi, Bengaluru",
-    slug: "shilpa-vijay-residence",
-    alt: "Shilpa Vijay's Residence architectural walkthrough — living pavilion, staircase, and fluted walnut media wall",
-  },
   {
     src: "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
     video: "/assets/projects/prasad-residence/hero-walkthrough.mp4",
     title: "Prasad's Residence",
     location: "Tarikere, Chikkamagaluru",
     slug: "prasad-residence",
+    durationMs: 12000,
     alt: "Prasad's Residence architectural walkthrough — living lounge with brass fluted-glass partition and bespoke seating",
+  },
+  {
+    src: "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
+    video: "/assets/projects/shilpa-vijay-residence/hero-walkthrough.mp4",
+    title: "Shilpa Vijay's Residence",
+    location: "Nagarbhavi, Bengaluru",
+    slug: "shilpa-vijay-residence",
+    durationMs: 17000,
+    alt: "Shilpa Vijay's Residence architectural walkthrough — living pavilion, staircase, and fluted walnut media wall",
   },
 ];
 
@@ -125,30 +127,78 @@ const CLIENT_VOICES = [
 
 const CITIES = ["BENGALURU", "MUMBAI", "NEW DELHI", "HYDERABAD", "PUNE", "GOA"];
 
+function canStreamHeroVideo() {
+  if (typeof navigator === "undefined") return false;
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (conn?.saveData) return false;
+  if (conn?.effectiveType && ["slow-2g", "2g"].includes(conn.effectiveType)) return false;
+  return true;
+}
+
+function renderHeroProjectTitle(title) {
+  const marker = " Residence";
+  if (title.endsWith(marker)) {
+    const owner = title.slice(0, -marker.length);
+    return (
+      <>
+        <span>{owner}</span>{" "}
+        <em className="italic font-normal text-[#F2E4CC]">Residence</em>
+      </>
+    );
+  }
+  return title;
+}
+
 /* -------------------------------------------------------------------------- */
-/* PERSISTENT HERO PLATE (ZERO-FLASH GPU CROSSFADE FOR VIDEO & PHOTOGRAPHY)   */
+/* PERSISTENT HERO PLATE (SEAMLESS PRELOADED VIDEO + ZERO-FLICKER BACKING)    */
 /* -------------------------------------------------------------------------- */
 const HeroMediaPlate = memo(function HeroMediaPlate({
   plate,
   isActive,
   isFirstPaint,
-  shouldAttachVideo,
+  preloadMode,
+  onReady,
   onAdvance,
 }) {
   const videoRef = useRef(null);
   const advanceTriggeredRef = useRef(false);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const onAdvanceRef = useRef(onAdvance);
+  const onReadyRef = useRef(onReady);
+  onAdvanceRef.current = onAdvance;
+  onReadyRef.current = onReady;
+
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  const shouldRenderVideo = Boolean(plate.video && !videoFailed);
+
+  const markReady = useCallback(() => {
+    setVideoReady(true);
+    onReadyRef.current?.();
+    const vid = videoRef.current;
+    if (vid && isActiveRef.current && vid.paused) {
+      const p = vid.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || !plate.video || !shouldAttachVideo) return undefined;
+    if (!vid || !shouldRenderVideo) return undefined;
+
+    if (vid.readyState >= 2) {
+      markReady();
+    }
 
     if (isActive) {
       advanceTriggeredRef.current = false;
-      if (vid.readyState >= 2 && vid.currentTime > 0.15) {
+      if (vid.readyState >= 2 && vid.currentTime > 0.25) {
         try {
           vid.currentTime = 0;
         } catch {
-          // Ignore seek errors before metadata is ready
+          // Ignore seek errors before metadata is fully seekable
         }
       }
       const playPromise = vid.play();
@@ -162,10 +212,10 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
       if (videoRef.current) {
         videoRef.current.pause();
       }
-    }, HERO_CROSSFADE_S * 1000 + 80);
+    }, HERO_CROSSFADE_S * 1000 + 100);
 
     return () => window.clearTimeout(pauseTimer);
-  }, [isActive, plate.video, shouldAttachVideo]);
+  }, [isActive, shouldRenderVideo, markReady]);
 
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
@@ -174,7 +224,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
       const remaining = vid.duration - vid.currentTime;
       if (remaining <= HERO_CROSSFADE_S) {
         advanceTriggeredRef.current = true;
-        onAdvance();
+        onAdvanceRef.current?.();
       }
     }
   };
@@ -182,48 +232,57 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
   const handleEnded = () => {
     if (!isActive || advanceTriggeredRef.current) return;
     advanceTriggeredRef.current = true;
-    onAdvance();
+    onAdvanceRef.current?.();
   };
 
   return (
-    <motion.div
+    <m.div
       aria-hidden={!isActive}
       initial={false}
       animate={{
         opacity: isActive ? 1 : 0,
-        scale: isActive ? 1 : 1.025,
+        scale: isActive ? 1 : 1.02,
       }}
       transition={{
         opacity: { duration: isFirstPaint && isActive ? 0 : HERO_CROSSFADE_S, ease: EASING.ARCHITECTURAL },
-        scale: { duration: isFirstPaint && isActive ? 0 : 1.45, ease: EASING.ARCHITECTURAL },
+        scale: { duration: isFirstPaint && isActive ? 0 : 1.25, ease: EASING.ARCHITECTURAL },
       }}
       style={{ zIndex: isActive ? 2 : 1 }}
-      className="absolute inset-0 w-full h-full will-change-[opacity,transform]"
+      className="absolute inset-0 w-full h-full"
     >
-      {plate.video ? (
+      {/* Poster/backing frame prevents any black flash while the first video frame buffers */}
+      <ResponsivePicture
+        src={plate.src}
+        alt={plate.alt}
+        sizes="(max-width: 1024px) 1400px, 100vw"
+        pictureClassName="absolute inset-0 w-full h-full"
+        className="w-full h-full object-cover"
+        loading="eager"
+        decoding={isActive ? "sync" : "async"}
+        fetchPriority={isActive ? "high" : "auto"}
+      />
+
+      {shouldRenderVideo && (
         <video
           ref={videoRef}
-          src={shouldAttachVideo ? plate.video : undefined}
+          src={plate.video}
+          poster={optimizeImageUrl(plate.src, 1600, 84)}
           aria-label={plate.alt}
           autoPlay={isActive}
           muted
           playsInline
-          preload={isActive ? "metadata" : "none"}
+          preload={preloadMode}
+          onLoadedData={markReady}
+          onCanPlay={markReady}
+          onError={() => setVideoFailed(true)}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      ) : (
-        <img
-          src={optimizeImageUrl(plate.src, 1920, 84)}
-          alt={plate.alt}
-          className="absolute inset-0 w-full h-full object-cover"
-          loading="eager"
-          decoding="async"
-          fetchPriority={isActive ? "high" : "auto"}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-out ${
+            videoReady ? "opacity-100" : "opacity-0"
+          }`}
         />
       )}
-    </motion.div>
+    </m.div>
   );
 });
 
@@ -236,37 +295,45 @@ const MonographHero = memo(function MonographHero() {
   const [hasInteractedOrCycled, setHasInteractedOrCycled] = useState(false);
   const [preloadSecondary, setPreloadSecondary] = useState(false);
   const [captionInteractive, setCaptionInteractive] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  );
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (prefersReducedMotion) return undefined;
-    const id = window.setTimeout(() => setPreloadSecondary(true), 3500);
-    return () => window.clearTimeout(id);
+    if (prefersReducedMotion || !canStreamHeroVideo()) return undefined;
+    // Ensure the second project video buffers promptly even if plate 1 triggers onCanPlay late
+    const fallbackTimer = window.setTimeout(() => setPreloadSecondary(true), 1200);
+    return () => window.clearTimeout(fallbackTimer);
   }, [prefersReducedMotion]);
 
-  const advancePlate = useRef(null);
-  advancePlate.current = () => {
+  const handlePrimaryReady = useCallback(() => {
+    setPreloadSecondary(true);
+  }, []);
+
+  const advancePlate = useCallback(() => {
     setHasInteractedOrCycled(true);
     setPlateIdx((p) => (p + 1) % HERO_PLATES.length);
-  };
+  }, []);
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
+    const check = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile((prev) => (prev === mobile ? prev : mobile));
+    };
+    window.addEventListener("resize", check, { passive: true });
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Safety fallback timer in case autoplay is blocked or plate is a still image
   useEffect(() => {
     if (prefersReducedMotion) return undefined;
-    const duration = HERO_PLATES[plateIdx]?.video ? 16500 : HERO_SLIDE_MS;
+    const activePlateCfg = HERO_PLATES[plateIdx];
+    const duration = activePlateCfg?.video ? activePlateCfg.durationMs : HERO_SLIDE_MS;
     const id = window.setTimeout(() => {
-      advancePlate.current?.();
+      advancePlate();
     }, duration);
     return () => window.clearTimeout(id);
-  }, [plateIdx, prefersReducedMotion]);
+  }, [plateIdx, prefersReducedMotion, advancePlate]);
 
   const { scrollYProgress } = useScroll({
     target: stageRef,
@@ -287,13 +354,14 @@ const MonographHero = memo(function MonographHero() {
       ? ["inset(48% 6% 6% 6%)", "inset(0% 0% 0% 0%)"]
       : ["inset(40% 29% 5% 29%)", "inset(0% 0% 0% 0%)"],
   );
-  const imgScale = useTransform(scrollYProgress, [0, 0.78], [1.1, 1]);
+  const imgScale = useTransform(scrollYProgress, [0, 0.78], [1.05, 1]);
   const overlayCaptionOpacity = useTransform(scrollYProgress, [0.55, 0.85], [0, 1]);
   const scrimOpacity = useTransform(scrollYProgress, [0.42, 0.82], [0, 1]);
 
   useEffect(() => {
     return scrollYProgress.on("change", (v) => {
-      setCaptionInteractive(v > 0.55);
+      const next = v > 0.55;
+      setCaptionInteractive((prev) => (prev === next ? prev : next));
     });
   }, [scrollYProgress]);
 
@@ -336,22 +404,31 @@ const MonographHero = memo(function MonographHero() {
 
         <div className="ngi-container mt-10">
           <div className="mx-auto max-w-5xl aspect-[16/10] relative overflow-hidden border border-[#D7C7AE] bg-[#EFE6D6]">
-            <img
-              src={optimizeImageUrl(activePlate.src, 1800, 82)}
+            <ResponsivePicture
+              src={activePlate.src}
               alt={activePlate.alt}
+              sizes="(max-width: 1024px) 100vw, 1024px"
               className="w-full h-full object-cover"
               loading="eager"
-              decoding="async"
+              decoding="sync"
               fetchPriority="high"
             />
             <div className="pointer-events-none absolute inset-0 ngi-hero-bottom-scrim" />
-            <div className="absolute inset-x-0 bottom-0 p-6 md:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[#F7F4EF]">
+            <div className="absolute inset-x-0 bottom-0 p-6 md:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[#FAF7F2]">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#F7F4EF]/90 mb-1.5">
-                  Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}
+                <div className="inline-flex items-center gap-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#E4C991] mb-2">
+                  <span className="inline-block w-5 h-px bg-[#E4C991]/80" aria-hidden="true" />
+                  <span>Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}</span>
                 </div>
-                <div className="font-serif text-2xl sm:text-3xl md:text-4xl font-light text-[#F7F4EF]">
-                  {activePlate.title}
+                <div
+                  data-testid="hero-project-title"
+                  style={{
+                    fontFamily: '"Playfair Display", Georgia, serif',
+                    textShadow: "0 1px 18px rgba(16, 16, 15, 0.28)",
+                  }}
+                  className="text-[1.85rem] sm:text-[2.5rem] md:text-[3.15rem] font-normal tracking-[-0.02em] leading-[1.02] text-[#FAF7F2]"
+                >
+                  {renderHeroProjectTitle(activePlate.title)}
                 </div>
               </div>
               <Link
@@ -376,53 +453,62 @@ const MonographHero = memo(function MonographHero() {
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col justify-between">
         {/* Scroll-expanding architectural plate */}
-        <motion.div
+        <m.div
           style={{ clipPath: plateClip }}
           className="absolute inset-0 z-10 overflow-hidden will-change-[clip-path]"
         >
-          <motion.div
+          <m.div
             style={{ scale: imgScale }}
             className="relative w-full h-full will-change-transform bg-[#EFE6D6]"
           >
             {HERO_PLATES.map((plate, i) => (
               <HeroMediaPlate
-                key={`${plate.slug}-${i}`}
+                key={plate.slug}
                 plate={plate}
                 isActive={plateIdx === i}
                 isFirstPaint={!hasInteractedOrCycled}
-                shouldAttachVideo={plateIdx === i || preloadSecondary}
-                onAdvance={() => advancePlate.current?.()}
+                preloadMode={i === 0 || preloadSecondary || plateIdx === i ? "auto" : "metadata"}
+                onReady={i === 0 ? handlePrimaryReady : undefined}
+                onAdvance={advancePlate}
               />
             ))}
 
-            <motion.div
+            <m.div
               style={{ opacity: scrimOpacity }}
               className="pointer-events-none absolute inset-0 z-10 ngi-hero-bottom-scrim"
             />
-          </motion.div>
+          </m.div>
 
           {/* Revealed Full-Bleed Caption */}
-          <motion.div
+          <m.div
             style={{ opacity: overlayCaptionOpacity }}
-            className={`absolute inset-x-0 bottom-0 z-20 ngi-container pb-10 md:pb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-[#F7F4EF] ${
+            className={`absolute inset-x-0 bottom-0 z-20 ngi-container pb-10 md:pb-14 flex flex-col sm:flex-row sm:items-end justify-between gap-6 text-[#FAF7F2] ${
               captionInteractive ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
             <AnimatePresence mode="wait">
-              <motion.div
+              <m.div
                 key={activePlate.slug}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.45, ease: EASING.ARCHITECTURAL }}
+                transition={{ duration: 0.4, ease: EASING.ARCHITECTURAL }}
               >
-                <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#F7F4EF]/90 mb-2">
-                  Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}
+                <div className="inline-flex items-center gap-2.5 text-[10px] font-medium uppercase tracking-[0.22em] text-[#E4C991] mb-2.5">
+                  <span className="inline-block w-5 h-px bg-[#E4C991]/80" aria-hidden="true" />
+                  <span>Plate 0{plateIdx + 1} / 0{HERO_PLATES.length} &middot; {activePlate.location}</span>
                 </div>
-                <div className="font-serif text-2xl sm:text-3xl md:text-5xl font-light text-[#F7F4EF]">
-                  {activePlate.title}
+                <div
+                  data-testid="hero-project-title"
+                  style={{
+                    fontFamily: '"Playfair Display", Georgia, serif',
+                    textShadow: "0 1px 18px rgba(16, 16, 15, 0.28)",
+                  }}
+                  className="text-[1.95rem] sm:text-[2.65rem] md:text-[3.35rem] lg:text-[3.85rem] font-normal tracking-[-0.02em] leading-[1.01] text-[#FAF7F2]"
+                >
+                  {renderHeroProjectTitle(activePlate.title)}
                 </div>
-              </motion.div>
+              </m.div>
             </AnimatePresence>
             <Link
               to={`/portfolio/${activePlate.slug}`}
@@ -431,30 +517,28 @@ const MonographHero = memo(function MonographHero() {
               <span>Inspect Project</span>
               <ArrowUpRight size={14} />
             </Link>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
 
         {/* Top Sunlit Alabaster Typography */}
-        <motion.div
+        <m.div
           style={{ y: headerY, opacity: headerOpacity }}
           className="relative z-20 w-full ngi-container pt-24 md:pt-24 lg:pt-28 text-center pointer-events-none"
         >
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
+            transition={{ duration: 0.5, ease: EASING.ARCHITECTURAL }}
             className="ngi-overline mb-2.5 md:mb-3.5 inline-flex items-center justify-center whitespace-nowrap !text-[9.5px] sm:!text-[11px] !tracking-[0.16em] sm:!tracking-[0.24em]"
           >
             <ArchitecturalRule immediate className="!w-6 sm:!w-10 !mr-2.5 sm:!mr-3.5 shrink-0" />
             <span>Interior Architecture &middot; Bengaluru</span>
-          </motion.div>
+          </m.div>
 
           <h1 className="font-serif text-[#241E18] text-[2rem] sm:text-[2.75rem] md:text-[3.5rem] lg:text-[4.25rem] font-light tracking-tight leading-[1.03] max-w-4xl mx-auto">
-            <RevealText text="Spaces shaped by" immediate delay={0.08} />{" "}
-            <em className="text-[#7A5415] font-normal">
-              <RevealText text="light, stone," immediate delay={0.22} />
-            </em>{" "}
-            <RevealText text="and quiet restraint." immediate delay={0.34} />
+            Spaces shaped by{" "}
+            <em className="text-[#7A5415] font-normal">light, stone,</em>{" "}
+            and quiet restraint.
           </h1>
 
           {/* Mobile & Tablet quick actions so primary CTAs remain accessible above the fold */}
@@ -474,11 +558,11 @@ const MonographHero = memo(function MonographHero() {
               <ArrowUpRight size={12} />
             </Link>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Flanking Architectural Coordinates & Dark Gold Actions */}
         <div className="relative z-20 w-full ngi-container pb-10 md:pb-12 flex items-end justify-between pointer-events-none">
-          <motion.div
+          <m.div
             style={{ x: leftCoordX, opacity: coordOpacity }}
             className="hidden lg:block text-left space-y-2.5 max-w-[205px] pointer-events-auto"
           >
@@ -497,9 +581,9 @@ const MonographHero = memo(function MonographHero() {
               <span>View Work</span>
               <ArrowUpRight size={12} />
             </Link>
-          </motion.div>
+          </m.div>
 
-          <motion.div
+          <m.div
             style={{ x: rightCoordX, opacity: coordOpacity }}
             className="hidden lg:flex flex-col items-end text-right space-y-2 pointer-events-auto ml-auto"
           >
@@ -539,7 +623,7 @@ const MonographHero = memo(function MonographHero() {
             <div className="text-[10px] uppercase tracking-[0.22em] text-[#735929] pt-1">
               Scroll to expand &darr;
             </div>
-          </motion.div>
+          </m.div>
         </div>
       </div>
     </section>
@@ -585,7 +669,7 @@ const StudioStatement = memo(function StudioStatement() {
         </FadeIn>
       </div>
 
-      {/* Edge-to-edge kinetic studio geography strip (duplicated twice per half for seamless 1920px+ loop) */}
+      {/* Edge-to-edge kinetic studio geography strip */}
       <div className="border-y border-[#D7C7AE] bg-[#EFE6D6] py-4 overflow-hidden select-none">
         <div className="ngi-marquee text-[11px] font-semibold tracking-[0.28em] uppercase text-[#5E4F3D]">
           {[0, 1, 2, 3].map((dup) => (
@@ -617,6 +701,8 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
 
   const num = String(index + 1).padStart(2, "0");
   const href = `/portfolio/${project.slug}`;
+  const meta = getLocalImageMeta(project.cover_image);
+  const isWideConstrained = meta && meta.maxW <= 1024 && meta.w / meta.h >= 2.0;
 
   if (variant === "lead") {
     return (
@@ -628,12 +714,27 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
         >
           <div className="w-full min-w-0">
             <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
-              <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] relative">
-                <ParallaxImage
-                  src={optimizeImageUrl(project.cover_image, 1500, 82)}
-                  alt={`${project.title} — ${project.location}`}
-                  className="w-full h-full"
-                />
+              <ArchitecturalMask
+                className={`${isWideConstrained ? "aspect-[16/9]" : "aspect-[16/10]"} bg-[#EFE6D6] relative`}
+              >
+                {isWideConstrained ? (
+                  <div className="ngi-image-zoom relative w-full h-full">
+                    <ResponsivePicture
+                      src={project.cover_image}
+                      alt={`${project.title} — ${project.location}`}
+                      sizes="(max-width: 768px) 100vw, 58vw"
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                ) : (
+                  <ParallaxImage
+                    src={project.cover_image}
+                    alt={`${project.title} — ${project.location}`}
+                    sizes="(max-width: 768px) 100vw, 58vw"
+                    className="w-full h-full"
+                  />
+                )}
               </ArchitecturalMask>
             </div>
           </div>
@@ -668,8 +769,7 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
   }
 
   const isLandscape = variant === "landscape";
-  const aspectClass = isLandscape ? "aspect-[16/11]" : "aspect-[4/5]";
-  const imageWidth = isLandscape ? 1150 : 1000;
+  const aspectClass = isLandscape || isWideConstrained ? "aspect-[16/10]" : "aspect-[4/5]";
 
   return (
     <div className={className}>
@@ -684,12 +784,12 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
             className={`${aspectClass} bg-[#EFE6D6] relative`}
           >
             <div className="ngi-image-zoom relative w-full h-full">
-              <img
-                src={optimizeImageUrl(project.cover_image, imageWidth, 82)}
+              <ResponsivePicture
+                src={project.cover_image}
                 alt={`${project.title} — ${project.location}`}
+                sizes="(max-width: 768px) 1200px, 48vw"
                 className="w-full h-full object-cover"
                 loading="lazy"
-                decoding="async"
               />
             </div>
           </ArchitecturalMask>
@@ -858,19 +958,15 @@ const AtelierIndex = memo(function AtelierIndex() {
 
           <div className="hidden lg:block lg:col-span-5">
             <div className="border border-[#D7C7AE] bg-[#FFFFFF] p-2">
-              <div className="aspect-[4/5] relative overflow-hidden bg-[#EFE6D6]">
+              <div className="aspect-[4/3] relative overflow-hidden bg-[#EFE6D6]">
                 <AnimatePresence mode="wait">
-                  <motion.div
+                  <m.div
                     key={active.slug}
-                    initial={
-                      prefersReducedMotion
-                        ? { opacity: 1 }
-                        : { opacity: 0.25, clipPath: "inset(10% 0% 0% 0%)", scale: 1.07 }
-                    }
-                    animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
+                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.35, scale: 1.02 }}
+                    animate={{ opacity: 1, scale: 1 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0.2 }}
-                    transition={{ duration: 0.52, ease: EASING.ARCHITECTURAL }}
-                    className="absolute inset-0 w-full h-full will-change-transform"
+                    transition={{ duration: 0.38, ease: EASING.ARCHITECTURAL }}
+                    className="absolute inset-0 w-full h-full"
                   >
                     <ResponsivePicture
                       src={active.image}
@@ -879,7 +975,7 @@ const AtelierIndex = memo(function AtelierIndex() {
                       className="w-full h-full object-cover"
                       loading="lazy"
                     />
-                  </motion.div>
+                  </m.div>
                 </AnimatePresence>
                 <div className="absolute inset-0 bg-gradient-to-t from-[#10100F]/80 via-[#10100F]/25 to-transparent pointer-events-none" />
                 <div className="absolute bottom-5 left-5 right-5 flex items-baseline justify-between gap-4 text-white">
@@ -938,23 +1034,19 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
             <ArchitecturalMask className="bg-[#EFE6D6]">
               <div className="relative aspect-[5/4] overflow-hidden">
                 <AnimatePresence mode="wait">
-                  <motion.div
+                  <m.div
                     key={active.id}
-                    initial={
-                      prefersReducedMotion
-                        ? { opacity: 1 }
-                        : { opacity: 0.35, clipPath: "inset(8% 0% 0% 0%)", scale: 1.06 }
-                    }
-                    animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
-                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0.2 }}
-                    transition={{ duration: 0.55, ease: EASING.ARCHITECTURAL }}
-                    className="absolute inset-0 w-full h-full will-change-transform"
+                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.35, scale: 1.02 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0.25 }}
+                    transition={{ duration: 0.4, ease: EASING.ARCHITECTURAL }}
+                    className="absolute inset-0 w-full h-full"
                   >
                     <ResponsivePicture
                       src={active.image}
                       alt={active.name}
                       sizes="(max-width: 1024px) 100vw, 50vw"
-                      className="w-full h-full object-cover transition-[filter] duration-700"
+                      className="w-full h-full object-cover transition-[filter] duration-500"
                       style={{
                         filter:
                           lightMode === "evening"
@@ -963,12 +1055,12 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                       }}
                       loading="lazy"
                     />
-                  </motion.div>
+                  </m.div>
                 </AnimatePresence>
 
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 transition-opacity duration-700"
+                  className="pointer-events-none absolute inset-0 transition-opacity duration-500"
                   style={{
                     opacity: lightMode === "evening" ? 0.3 : 0,
                     background: "radial-gradient(circle at 65% 35%, rgba(200,164,106,0.65), rgba(16,16,15,0.75))",
@@ -1063,14 +1155,14 @@ const MaterialsLightStudy = memo(function MaterialsLightStudy() {
                       <span className="font-serif text-xl md:text-2xl font-light">{mat.name}</span>
                     </div>
                     {isSelected && (
-                      <motion.p
+                      <m.p
                         initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.28 }}
+                        transition={{ duration: 0.24 }}
                         className="mt-2 text-sm text-[#5E4F3D] leading-relaxed max-w-lg"
                       >
                         {mat.note}
-                      </motion.p>
+                      </m.p>
                     )}
                   </div>
                   <span
@@ -1130,12 +1222,12 @@ const ClientVoiceStage = memo(function ClientVoiceStage() {
         </div>
 
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={current.slug}
             initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.38, ease: EASING.ARCHITECTURAL }}
+            transition={{ duration: 0.32, ease: EASING.ARCHITECTURAL }}
           >
             <blockquote className="font-serif text-3xl sm:text-4xl md:text-5xl font-light leading-[1.18] text-[#241E18]">
               “{current.quote}”
@@ -1153,7 +1245,7 @@ const ClientVoiceStage = memo(function ClientVoiceStage() {
                 <ArrowUpRight size={13} />
               </Link>
             </div>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
     </section>
@@ -1192,6 +1284,44 @@ const ContactInvitation = memo(function ContactInvitation() {
   );
 });
 
+function DeferredBlueprintSection() {
+  const hostRef = useRef(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    if (shouldLoad) return undefined;
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return undefined;
+    }
+    const el = hostRef.current;
+    if (!el) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "900px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
+  return (
+    <div ref={hostRef}>
+      {shouldLoad ? (
+        <Suspense fallback={<div className="min-h-[900px] bg-[#F5EFE6] border-y border-[#D7C7AE]" aria-hidden="true" />}>
+          <BlueprintToReality />
+        </Suspense>
+      ) : (
+        <div className="min-h-[900px] bg-[#F5EFE6] border-y border-[#D7C7AE]" aria-hidden="true" />
+      )}
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [projects, setProjects] = useState(FEATURED_FALLBACK);
 
@@ -1220,9 +1350,7 @@ export default function HomePage() {
       <StudioStatement />
       <SelectedWorks projects={projects} />
       <AtelierIndex />
-      <Suspense fallback={<div className="min-h-[40vh] bg-[#FCFBF8]" />}>
-        <BlueprintToReality />
-      </Suspense>
+      <DeferredBlueprintSection />
       <MaterialsLightStudy />
       <ClientVoiceStage />
       <ContactInvitation />

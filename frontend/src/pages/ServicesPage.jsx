@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
 import { SERVICES } from "@/data/services";
-import { optimizeImageUrl } from "@/lib/utils";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 export default function ServicesPage() {
   const leadDisciplines = SERVICES.slice(0, 4);
@@ -58,9 +58,10 @@ export default function ServicesPage() {
                   >
                     <ArchitecturalMask delay={0.06} className="aspect-[16/10] bg-[#EFE6D6] overflow-hidden">
                       <div className="ngi-image-zoom w-full h-full">
-                        <img
-                          src={optimizeImageUrl(s.image, 1200, 82)}
+                        <ResponsivePicture
+                          src={s.image}
                           alt={s.title}
+                          sizes="(max-width: 1024px) 100vw, 58vw"
                           className="w-full h-full object-cover"
                           loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"
@@ -136,9 +137,10 @@ export default function ServicesPage() {
                   <div className="md:col-span-3">
                     <ArchitecturalMask className="aspect-[16/10] bg-[#EFE6D6] overflow-hidden">
                       <div className="ngi-image-zoom w-full h-full">
-                        <img
-                          src={optimizeImageUrl(s.image, 760, 80)}
+                        <ResponsivePicture
+                          src={s.image}
                           alt={s.title}
+                          sizes="(max-width: 768px) 100vw, 25vw"
                           className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"

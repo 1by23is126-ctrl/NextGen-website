@@ -1,17 +1,17 @@
 import { useState, useEffect, useCallback, useRef, memo } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import {
-  motion,
+  m,
   AnimatePresence,
   useScroll,
   useMotionValueEvent,
-  useSpring,
   useReducedMotion,
 } from "framer-motion";
 import { Menu, X, ArrowUpRight, Phone, MessageCircle } from "lucide-react";
 import BrandLogo from "@/components/site/BrandLogo";
 import { BUSINESS, whatsappUrl } from "@/data/business";
 import { EASING } from "@/lib/animationConfig";
+import { prefetchRoute } from "@/lib/prefetch";
 
 const NAV = [
   { to: "/", label: "Home", match: (p) => p === "/" },
@@ -66,25 +66,22 @@ const Navbar = memo(function Navbar() {
     : "text-[#6E604F] hover:text-[#7A5415]";
 
   const { scrollY, scrollYProgress } = useScroll();
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 220,
-    damping: 32,
-    restDelta: 0.001,
-  });
 
   useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 24);
+    const nextScrolled = latest > 24;
+    setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
     if (isProjectGallery && !open && !prefersReducedMotion) {
       const delta = latest - prevScrollY.current;
       if (latest <= 48) {
-        setNavHidden(false);
+        setNavHidden((prev) => (prev ? false : prev));
       } else if (delta > 6 && latest > 110) {
-        setNavHidden(true);
+        setNavHidden((prev) => (prev ? prev : true));
       } else if (delta < -4) {
-        setNavHidden(false);
+        setNavHidden((prev) => (prev ? false : prev));
       }
     } else {
-      setNavHidden(false);
+      setNavHidden((prev) => (prev ? false : prev));
     }
     prevScrollY.current = latest;
   });
@@ -166,7 +163,7 @@ const Navbar = memo(function Navbar() {
         onClick={(e) => {
           if (open && e.target === e.currentTarget) closeMenu();
         }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-[transform,opacity,background-color,border-color] duration-300 ${
           navHidden && !open ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"
         } ${
           scrolled || open
@@ -200,6 +197,8 @@ const Navbar = memo(function Navbar() {
                 <NavLink
                   key={n.to}
                   to={n.to}
+                  onMouseEnter={() => prefetchRoute(n.to)}
+                  onFocus={() => prefetchRoute(n.to)}
                   data-testid={`nav-${n.label.toLowerCase()}`}
                   className={`relative py-1.5 text-[11px] font-medium tracking-[0.22em] uppercase transition-colors ${
                     active ? `${navText} font-semibold` : `${mutedNavText} ngi-link-underline`
@@ -208,9 +207,11 @@ const Navbar = memo(function Navbar() {
                 >
                   <span>{n.label}</span>
                   {active && (
-                    <motion.span
-                      layoutId="nav-active-underline"
-                      transition={{ duration: prefersReducedMotion ? 0.01 : 0.38, ease: EASING.ARCHITECTURAL }}
+                    <m.span
+                      initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: prefersReducedMotion ? 0.01 : 0.28, ease: EASING.ARCHITECTURAL }}
+                      style={{ transformOrigin: "left" }}
                       className={`absolute left-0 right-0 -bottom-0.5 h-[1.5px] ${
                         overDarkHero ? "bg-[#E4C991]" : "bg-[#8C713B]"
                       }`}
@@ -224,6 +225,8 @@ const Navbar = memo(function Navbar() {
           <div className="flex items-center gap-3">
             <Link
               to="/consultation"
+              onMouseEnter={() => prefetchRoute("/consultation")}
+              onFocus={() => prefetchRoute("/consultation")}
               data-testid="nav-book-cta"
               onClick={closeMenu}
               className={`magnetic hidden md:inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-[11px] font-semibold tracking-[0.2em] uppercase transition-all duration-300 rounded-[2px] group ${
@@ -250,25 +253,25 @@ const Navbar = memo(function Navbar() {
               }`}
             >
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span
+                <m.span
                   key={open ? "close" : "menu"}
                   initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, rotate: -45 }}
                   animate={{ opacity: 1, rotate: 0 }}
                   exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, rotate: 45 }}
-                  transition={{ duration: 0.18 }}
+                  transition={{ duration: 0.16 }}
                 >
                   {open ? <X size={18} /> : <Menu size={18} />}
-                </motion.span>
+                </m.span>
               </AnimatePresence>
             </button>
           </div>
         </div>
 
         {/* Scroll reading progress hairline in Aged Gold */}
-        <motion.div
+        <m.div
           aria-hidden="true"
           className="h-[1.5px] bg-[#8C713B] origin-left"
-          style={{ scaleX: prefersReducedMotion ? 0 : smoothProgress }}
+          style={{ scaleX: prefersReducedMotion ? 0 : scrollYProgress }}
         />
       </header>
 
@@ -281,31 +284,23 @@ const Navbar = memo(function Navbar() {
             aria-label="Mobile navigation menu"
           >
             {/* Click-outside backdrop */}
-            <motion.div
+            <m.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0.01 : 0.28 }}
+              transition={{ duration: prefersReducedMotion ? 0.01 : 0.24 }}
               onClick={closeMenu}
               aria-hidden="true"
               className="fixed inset-x-0 top-[78px] md:top-[90px] bottom-0 bg-[#10100F]/30 backdrop-blur-[2px]"
             />
 
-            <motion.div
+            <m.div
               ref={drawerRef}
               id="mobile-nav-drawer"
-              initial={
-                prefersReducedMotion
-                  ? { opacity: 1 }
-                  : { opacity: 0, clipPath: "inset(0% 0% 100% 0%)" }
-              }
-              animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
-              exit={
-                prefersReducedMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, clipPath: "inset(0% 0% 100% 0%)" }
-              }
-              transition={{ duration: prefersReducedMotion ? 0.01 : 0.42, ease: EASING.ARCHITECTURAL }}
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
+              transition={{ duration: prefersReducedMotion ? 0.01 : 0.3, ease: EASING.ARCHITECTURAL }}
               className="relative z-10 w-full sm:max-w-md bg-[#FCFBF8] border-t sm:border-l border-[#E5DAC7] overflow-y-auto"
             >
               <div className="px-6 sm:px-8 py-8 sm:py-10 flex flex-col justify-between min-h-full gap-8">
@@ -314,13 +309,13 @@ const Navbar = memo(function Navbar() {
                     {NAV.map((n, index) => {
                       const active = n.match(pathname);
                       return (
-                        <motion.div
+                        <m.div
                           key={n.to}
-                          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+                          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{
-                            duration: 0.38,
-                            delay: prefersReducedMotion ? 0 : 0.06 + index * 0.05,
+                            duration: 0.3,
+                            delay: prefersReducedMotion ? 0 : 0.04 + index * 0.04,
                             ease: EASING.ARCHITECTURAL,
                           }}
                         >
@@ -338,7 +333,7 @@ const Navbar = memo(function Navbar() {
                               0{index + 1}
                             </span>
                           </NavLink>
-                        </motion.div>
+                        </m.div>
                       );
                     })}
                   </nav>
@@ -357,10 +352,10 @@ const Navbar = memo(function Navbar() {
                   </div>
                 </div>
 
-                <motion.div
-                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+                <m.div
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : 0.26, ease: EASING.ARCHITECTURAL }}
+                  transition={{ duration: 0.32, delay: prefersReducedMotion ? 0 : 0.18, ease: EASING.ARCHITECTURAL }}
                   className="pb-4 space-y-3"
                 >
                   <Link
@@ -390,9 +385,9 @@ const Navbar = memo(function Navbar() {
                       <span>WhatsApp</span>
                     </a>
                   </div>
-                </motion.div>
+                </m.div>
               </div>
-            </motion.div>
+            </m.div>
           </div>
         )}
       </AnimatePresence>

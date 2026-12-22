@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_BLOG_POSTS } from "@/data/catalog";
 import { EASING } from "@/lib/animationConfig";
 import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 export default function BlogPage() {
   const [allPosts, setAllPosts] = useState(FALLBACK_BLOG_POSTS);
@@ -88,26 +88,26 @@ export default function BlogPage() {
           })}
         </div>
 
-        <motion.div layout className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-16 pb-16">
-          <AnimatePresence mode="popLayout">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-16 pb-16">
+          <AnimatePresence mode="sync">
             {visiblePosts.map((p, i) => (
-              <motion.article
-                layout={!prefersReducedMotion}
+              <m.article
                 key={p.id || p.slug}
                 initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, transition: { duration: 0.2 } }}
-                transition={{ duration: prefersReducedMotion ? 0.01 : 0.45, delay: prefersReducedMotion ? 0 : (i % 4) * 0.05, ease: EASING.ARCHITECTURAL }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.16 } }}
+                transition={{ duration: prefersReducedMotion ? 0.01 : 0.4, delay: prefersReducedMotion ? 0 : (i % 4) * 0.04, ease: EASING.ARCHITECTURAL }}
                 className={i % 2 === 1 ? "md:mt-16" : ""}
               >
                 <Link to={`/journal/${p.slug}`} className="group block" data-testid={`blog-card-${p.slug}`}>
-                  <ArchitecturalMask delay={(i % 2) * 0.08} className="aspect-[5/4] bg-[#EFE6D6] overflow-hidden mb-5">
+                  <ArchitecturalMask delay={(i % 2) * 0.06} className="aspect-[5/4] bg-[#EFE6D6] overflow-hidden mb-5">
                     <div className="ngi-image-zoom w-full h-full">
-                      <img
-                        src={optimizeImageUrl(p.cover_image, 1000, 80)}
+                      <ResponsivePicture
+                        src={p.cover_image}
                         alt={p.title}
+                        sizes="(max-width: 768px) 100vw, 48vw"
                         className="w-full h-full object-cover"
-                        loading="lazy"
+                        loading={i < 2 ? "eager" : "lazy"}
                         decoding="async"
                       />
                     </div>
@@ -124,10 +124,10 @@ export default function BlogPage() {
                     <ArrowUpRight size={14} className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </div>
                 </Link>
-              </motion.article>
+              </m.article>
             ))}
           </AnimatePresence>
-        </motion.div>
+        </div>
 
         {visiblePosts.length === 0 && (
           <p className="text-center text-[#5E4F3D] py-20">No articles in this category yet.</p>

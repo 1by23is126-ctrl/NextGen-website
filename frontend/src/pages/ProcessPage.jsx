@@ -4,7 +4,6 @@ import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/comp
 import PageMeta from "@/components/site/PageMeta";
 import BeforeAfter from "@/components/site/BeforeAfter";
 import ResponsivePicture from "@/components/site/ResponsiveImage";
-import { optimizeImageUrl } from "@/lib/utils";
 
 const STEPS = [
   {
@@ -88,8 +87,8 @@ export default function ProcessPage() {
           <div className="lg:col-span-8">
             <ArchitecturalMask>
               <BeforeAfter
-                before={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg", 1400, 80)}
-                after={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg", 1400, 80)}
+                before="/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg"
+                after="/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg"
                 labelBefore="Spatial Framing"
                 labelAfter="Completed Living Pavilion"
                 altBefore="Shilpa Vijay's Residence open-plan living and dining spatial framing"

@@ -2,10 +2,10 @@ import { Fragment, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { api } from "@/lib/api";
-import { optimizeImageUrl } from "@/lib/utils";
 import { FALLBACK_BLOG_POSTS } from "@/data/catalog";
 import { ArchitecturalMask, ArchitecturalRule, FadeIn, RevealText } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 function renderFormattedInline(text) {
   const tokens = text.split(/(\*\*.*?\*\*|\*[^*]+\*)/g);
@@ -44,11 +44,16 @@ export default function BlogDetailPage() {
     setStatus(matched ? "ready" : "loading");
 
     api
-      .get(`/blog/${slug}`)
+      .get("/blog")
       .then(({ data }) => {
-        if (active && data) {
-          setPost(data);
+        if (!active || !Array.isArray(data) || data.length === 0) return;
+        setRelated(data.filter((p) => p.slug !== slug).slice(0, 2));
+        const remoteMatch = data.find((p) => p.slug === slug);
+        if (remoteMatch) {
+          setPost(remoteMatch);
           setStatus("ready");
+        } else if (!matched) {
+          setStatus("not-found");
         }
       })
       .catch(() => {
@@ -56,15 +61,6 @@ export default function BlogDetailPage() {
           setStatus("not-found");
         }
       });
-
-    api
-      .get("/blog")
-      .then(({ data }) => {
-        if (active && Array.isArray(data) && data.length > 0) {
-          setRelated(data.filter((p) => p.slug !== slug).slice(0, 2));
-        }
-      })
-      .catch(() => {});
 
     return () => {
       active = false;
@@ -126,11 +122,13 @@ export default function BlogDetailPage() {
       <section className="ngi-container">
         <ArchitecturalMask immediate className="aspect-[16/9] bg-[#EFE6D6] overflow-hidden">
           <div className="ngi-image-zoom w-full h-full">
-            <img
-              src={optimizeImageUrl(post.cover_image, 1600, 82)}
+            <ResponsivePicture
+              src={post.cover_image}
               alt={post.title}
+              sizes="(max-width: 1280px) 100vw, 1280px"
               className="w-full h-full object-cover"
               loading="eager"
+              fetchPriority="high"
               decoding="async"
             />
           </div>
@@ -173,9 +171,10 @@ export default function BlogDetailPage() {
                 <Link key={p.id || p.slug} to={`/journal/${p.slug}`} className="group block">
                   <ArchitecturalMask delay={i * 0.08} className="aspect-[5/4] bg-[#EFE6D6] overflow-hidden mb-5">
                     <div className="ngi-image-zoom w-full h-full">
-                      <img
-                        src={optimizeImageUrl(p.cover_image, 900, 80)}
+                      <ResponsivePicture
+                        src={p.cover_image}
                         alt={p.title}
+                        sizes="(max-width: 768px) 100vw, 48vw"
                         className="w-full h-full object-cover"
                         loading="lazy"
                         decoding="async"

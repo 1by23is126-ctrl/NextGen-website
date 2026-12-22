@@ -24,14 +24,45 @@ export default function SmoothScroll() {
     window.__ngiLenis = lenis;
 
     let rafId = 0;
+    let idleFrames = 0;
+
+    const startLoop = () => {
+      idleFrames = 0;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(raf);
+    };
+
     const raf = (time) => {
       lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
+      const isMoving = lenis.isScrolling || Math.abs(lenis.velocity || 0) > 0.02;
+      if (isMoving) {
+        idleFrames = 0;
+        rafId = window.requestAnimationFrame(raf);
+      } else if (idleFrames < 4) {
+        idleFrames += 1;
+        rafId = window.requestAnimationFrame(raf);
+      } else {
+        rafId = 0;
+      }
     };
-    rafId = requestAnimationFrame(raf);
+
+    const origScrollTo = lenis.scrollTo.bind(lenis);
+    lenis.scrollTo = (...args) => {
+      startLoop();
+      return origScrollTo(...args);
+    };
+
+    window.addEventListener("wheel", startLoop, { passive: true });
+    window.addEventListener("touchstart", startLoop, { passive: true });
+    window.addEventListener("keydown", startLoop, { passive: true });
+    window.addEventListener("scroll", startLoop, { passive: true });
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("wheel", startLoop);
+      window.removeEventListener("touchstart", startLoop);
+      window.removeEventListener("keydown", startLoop);
+      window.removeEventListener("scroll", startLoop);
       if (window.__ngiLenis === lenis) delete window.__ngiLenis;
       lenis.destroy();
     };

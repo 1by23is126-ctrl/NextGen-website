@@ -40,13 +40,13 @@ const Footer = memo(function Footer() {
           <Link
             to="/"
             aria-label="NextGen Interiors — Home"
-            className="inline-flex items-center mb-7 group focus-visible:outline-none"
+            className="inline-flex items-center mb-9 group focus-visible:outline-none"
           >
             <BrandLogo
               variant="full"
               tone="light"
               loading="lazy"
-              className="h-24 sm:h-28 md:h-32 w-auto transition-opacity duration-300 group-hover:opacity-85"
+              className="h-28 sm:h-32 md:h-36 lg:h-40 w-auto transition-opacity duration-300 group-hover:opacity-85"
             />
           </Link>
           <p className="font-serif text-3xl md:text-[2.25rem] font-light leading-[1.2] max-w-md text-[#241E18]">

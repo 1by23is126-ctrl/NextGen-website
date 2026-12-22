@@ -2,6 +2,9 @@ import { Link } from "react-router-dom";
 import { Quote, ArrowUpRight } from "lucide-react";
 import { ArchitecturalRule, FadeIn, RevealText, StaggerGrid, StaggerItem } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
+import { FALLBACK_PROJECTS } from "@/data/catalog";
+
+const EXISTING_SLUGS = new Set(FALLBACK_PROJECTS.map((p) => p.slug));
 
 const TESTIMONIALS = [
   {
@@ -89,7 +92,7 @@ export default function TestimonialsPage() {
                   <div className="text-xs text-[#6E604F] mt-1">{t.role}</div>
                 </div>
                 <Link
-                  to={`/portfolio/${t.slug}`}
+                  to={EXISTING_SLUGS.has(t.slug) ? `/portfolio/${t.slug}` : "/portfolio"}
                   className="group inline-flex items-center gap-1.5 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.2em] text-[#735929] hover:text-[#10100F] shrink-0"
                 >
                   <span className="ngi-link-underline">{t.project}</span>

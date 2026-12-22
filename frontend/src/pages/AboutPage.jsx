@@ -11,8 +11,8 @@ import {
   StaggerItem,
 } from "@/components/site/Motion";
 import PageMeta from "@/components/site/PageMeta";
-import { optimizeImageUrl } from "@/lib/utils";
 import { STUDIO_STATS } from "@/data/catalog";
+import ResponsivePicture from "@/components/site/ResponsiveImage";
 
 const TEAM = [
   {
@@ -87,9 +87,12 @@ export default function AboutPage() {
             <div key={m.name} className={i % 2 === 1 ? "lg:mt-8" : ""}>
               <ArchitecturalMask immediate delay={i * 0.06} className="aspect-[3/4] bg-[#EFE6D6] overflow-hidden">
                 <div className="ngi-image-zoom w-full h-full">
-                  <img
-                    src={optimizeImageUrl(m.img, 800, 82)}
+                  <ResponsivePicture
+                    src={m.img}
                     alt={`${m.name}, ${m.role}`}
+                    width={800}
+                    height={1067}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     className="w-full h-full object-cover md:grayscale md:hover:grayscale-0 transition-all duration-700"
                     loading={i < 2 ? "eager" : "lazy"}
                     decoding="async"
@@ -149,8 +152,9 @@ export default function AboutPage() {
           <div className="lg:col-span-7">
             <ArchitecturalMask immediate className="bg-[#EFE6D6] overflow-hidden">
               <ParallaxImage
-                src={optimizeImageUrl("/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg", 1500, 84)}
+                src="/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg"
                 alt="NextGen Interiors — Shilpa Vijay's Residence living and dining architecture"
+                sizes="(max-width: 1024px) 100vw, 58vw"
                 className="aspect-[16/10]"
                 loading="eager"
               />
@@ -192,8 +196,9 @@ export default function AboutPage() {
           <div className="md:col-span-5 md:col-start-8 order-1 md:order-2">
             <ArchitecturalMask delay={0.12} className="bg-[#EFE6D6] overflow-hidden">
               <ParallaxImage
-                src={optimizeImageUrl("/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg", 1100, 82)}
+                src="/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg"
                 alt="NextGen Interiors bespoke brass and fluted glass architectural partition"
+                sizes="(max-width: 768px) 100vw, 42vw"
                 className="aspect-[4/3]"
                 loading="lazy"
               />

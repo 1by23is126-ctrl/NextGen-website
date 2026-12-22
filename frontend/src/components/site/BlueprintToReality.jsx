@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
   AnimatePresence,
-  motion,
+  m,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -93,42 +93,41 @@ const BlueprintToReality = memo(function BlueprintToReality() {
   });
 
   useEffect(() => {
-    let frameId = 0;
+    if (typeof IntersectionObserver === "undefined") return undefined;
 
-    const updateActiveStep = () => {
-      frameId = 0;
-      const viewportAnchor = window.innerHeight * 0.5;
-      let nextStep = 0;
-      let closestDistance = Number.POSITIVE_INFINITY;
+    const ratios = new Map();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const idx = Number(entry.target.getAttribute("data-step-index"));
+          if (!Number.isNaN(idx)) {
+            ratios.set(idx, entry.isIntersecting ? entry.intersectionRatio : 0);
+          }
+        });
 
-      stepRefs.current.forEach((stepRef, index) => {
-        if (!stepRef) return;
-        const rect = stepRef.getBoundingClientRect();
-        const stepCenter = rect.top + rect.height / 2;
-        const distance = Math.abs(stepCenter - viewportAnchor);
-        if (distance < closestDistance) {
-          closestDistance = distance;
-          nextStep = index;
+        let bestIdx = -1;
+        let bestRatio = 0;
+        ratios.forEach((ratio, idx) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestIdx = idx;
+          }
+        });
+        if (bestIdx >= 0) {
+          setActiveStep((prev) => (prev === bestIdx ? prev : bestIdx));
         }
-      });
+      },
+      {
+        rootMargin: "-30% 0px -30% 0px",
+        threshold: [0, 0.25, 0.5, 0.75, 1],
+      },
+    );
 
-      setActiveStep((prev) => (prev === nextStep ? prev : nextStep));
-    };
+    stepRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
 
-    const requestUpdate = () => {
-      if (frameId) return;
-      frameId = window.requestAnimationFrame(updateActiveStep);
-    };
-
-    updateActiveStep();
-    window.addEventListener("scroll", requestUpdate, { passive: true });
-    window.addEventListener("resize", requestUpdate);
-
-    return () => {
-      if (frameId) window.cancelAnimationFrame(frameId);
-      window.removeEventListener("scroll", requestUpdate);
-      window.removeEventListener("resize", requestUpdate);
-    };
+    return () => observer.disconnect();
   }, []);
 
   const activeProcessStep = PROCESS_STEPS[activeStep] ?? PROCESS_STEPS[0];
@@ -179,17 +178,17 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                 <div className="p-2 bg-[#FFFFFF]">
                   <div className="relative aspect-[16/9] max-h-[38vh] w-full overflow-hidden bg-[#EFE6D6]">
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
+                      <m.div
                         key={activeProcessStep.number}
                         initial={
                           shouldReduceMotion
                             ? { opacity: 1 }
-                            : { opacity: 0.25, clipPath: "inset(8% 0% 0% 0%)", scale: 1.06 }
+                            : { opacity: 0.35, scale: 1.02 }
                         }
-                        animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)", scale: 1 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.2 }}
-                        transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
-                        className="absolute inset-0 h-full w-full will-change-transform"
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.25 }}
+                        transition={{ duration: 0.42, ease: EASING.ARCHITECTURAL }}
+                        className="absolute inset-0 h-full w-full"
                       >
                         <ResponsivePicture
                           src={activeProcessStep.image}
@@ -198,7 +197,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                           className="h-full w-full object-cover"
                           loading="lazy"
                         />
-                      </motion.div>
+                      </m.div>
                     </AnimatePresence>
 
                     {/* Architectural corner drafting registration marks in Gold */}
@@ -208,7 +207,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                       className="pointer-events-none absolute inset-0 h-full w-full opacity-75"
                       preserveAspectRatio="none"
                     >
-                      <motion.path
+                      <m.path
                         key={`cad-${activeProcessStep.number}`}
                         d="M 24 56 L 24 24 L 56 24 M 744 24 L 776 24 L 776 56 M 24 444 L 24 476 L 56 476 M 744 476 L 776 476 L 776 444"
                         fill="none"
@@ -216,7 +215,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                         strokeWidth="1.5"
                         initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
                         animate={{ pathLength: 1 }}
-                        transition={{ duration: 0.75, ease: EASING.ARCHITECTURAL }}
+                        transition={{ duration: 0.65, ease: EASING.ARCHITECTURAL }}
                       />
                     </svg>
 
@@ -226,7 +225,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
 
                 {/* Progress hairline in Dark Burnished Gold */}
                 <div className="h-[2px] w-full bg-[#EFE6D6]" aria-hidden="true">
-                  <motion.div
+                  <m.div
                     className="h-full origin-left bg-[#7A5415]"
                     style={{ scaleX: smoothProgress }}
                   />
@@ -235,12 +234,12 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                 {/* Clean caption area below image */}
                 <div className="p-5 md:p-6 bg-[#FFFFFF]" aria-live="polite">
                   <AnimatePresence mode="wait">
-                    <motion.div
+                    <m.div
                       key={activeProcessStep.number}
                       initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                      transition={{ duration: 0.32, ease: EASING.ARCHITECTURAL }}
+                      transition={{ duration: 0.28, ease: EASING.ARCHITECTURAL }}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-4">
                         <div>
@@ -268,7 +267,7 @@ const BlueprintToReality = memo(function BlueprintToReality() {
                           </span>
                         ))}
                       </div>
-                    </motion.div>
+                    </m.div>
                   </AnimatePresence>
                 </div>
               </div>

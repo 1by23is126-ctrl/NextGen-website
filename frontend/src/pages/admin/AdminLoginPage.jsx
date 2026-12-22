@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import BrandLogo from "@/components/site/BrandLogo";
@@ -60,10 +60,10 @@ export default function AdminLoginPage() {
       </div>
 
       <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <motion.form
+        <m.form
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
+          transition={{ duration: 0.4 }}
           onSubmit={onSubmit}
           className="w-full max-w-md"
         >
@@ -126,7 +126,7 @@ export default function AdminLoginPage() {
           >
             &larr; Back to site
           </Link>
-        </motion.form>
+        </m.form>
       </div>
     </div>
   );

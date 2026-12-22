@@ -401,11 +401,6 @@ async def get_project(slug: str, response: Response):
     return Project(**doc)
 
 
-@api_router.get("/health")
-async def health():
-    return {"status": "ok", "db_ready": db is not None}
-
-
 @api_router.get("/stats")
 async def stats(response: Response):
     response.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=1200"
@@ -547,7 +542,7 @@ SEED_BLOG = [
         "title": "The Quiet Luxury of Restraint",
         "slug": "quiet-luxury-of-restraint",
         "excerpt": "Why the most expensive homes we design are often the ones with the fewest objects in them.",
-        "cover_image": "https://images.pexels.com/photos/13201479/pexels-photo-13201479.jpeg",
+        "cover_image": "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
         "content": "There is a particular silence we try to design into every project — the silence of a room that has had everything unnecessary taken out of it. It is the hardest brief in interior architecture, because subtraction has no upper bound. You can keep removing forever.\n\nIn our studio we have a phrase: *one moment per room*. A single sculptural object, a single material gesture, a single piece of millwork that deserves a full pause. Everything else is the supporting cast.\n\nThis is not minimalism. Minimalism is an aesthetic. Restraint is an editorial discipline — the same discipline that separates a great magazine spread from a busy one.\n\nThe homes we love most, years after handover, are not the ones where we added the most. They are the ones where we knew when to stop.",
         "category": "Philosophy",
         "read_time": 4,
@@ -558,7 +553,7 @@ SEED_BLOG = [
         "title": "Material Diaries — Travertine, Now",
         "slug": "material-diaries-travertine",
         "excerpt": "A field guide to specifying the most over-used stone of the decade without making it look that way.",
-        "cover_image": "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=1600",
+        "cover_image": "/assets/projects/prasad-residence/03-living-travertine-tv-wall.jpg",
         "content": "Travertine is having a moment, and like most moments, it will end. The question for any studio that specifies it now is: can we use it in a way that will still feel correct in ten years?\n\nWe think the answer lies in three quiet rules.\n\n**Rule one — choose the right cut.** Vein-cut travertine reads contemporary and disciplined. Cross-cut reads like a 1970s hotel lobby. There is a place for both, but they are not interchangeable.\n\n**Rule two — let it touch warm materials.** Travertine against a cold metal can look clinical. Travertine against oak, against linen, against patinated brass — it becomes architecture.\n\n**Rule three — finish matters.** A honed finish is almost always the answer. Polished travertine is a finish from another era.",
         "category": "Materials",
         "read_time": 6,
@@ -569,7 +564,7 @@ SEED_BLOG = [
         "title": "A Letter to a Future Client",
         "slug": "letter-to-a-future-client",
         "excerpt": "Notes from twelve years of designing homes, written for someone who has not yet found us.",
-        "cover_image": "https://images.pexels.com/photos/34538288/pexels-photo-34538288.jpeg",
+        "cover_image": "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
         "content": "Dear Future Client,\n\nYou will spend more time thinking about your home over the next year than you have in any year previous. This is normal. A home, for most people, is the single largest design project of a lifetime.\n\nBefore we meet, three things.\n\n**One — bring us moods, not images.** We do not want a folder of Pinterest pins. We want a description of how you want to feel on a Tuesday evening. The image library is our job.\n\n**Two — tell us your dealbreakers early.** Every project has them. A child with sensory needs. An aging parent moving in. A cat that climbs everything. These are not edge cases; they are the brief.\n\n**Three — trust the discomfort.** The middle of a renovation is the worst part of a renovation. We will get you to the other side.",
         "category": "Practice",
         "read_time": 5,
@@ -580,7 +575,7 @@ SEED_BLOG = [
         "title": "On Light, Mostly",
         "slug": "on-light-mostly",
         "excerpt": "Why we now design lighting before we design anything else — and what that has changed.",
-        "cover_image": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1600",
+        "cover_image": "/assets/projects/shilpa-vijay-residence/02-living-tv-walnut-showcase.jpg",
         "content": "Five years ago we designed light at the end of a project, after the millwork and the upholstery and the art. Now we design it first.\n\nThe shift came from realising that almost every emotion in an interior — calm, intimacy, focus, joy — is a function of light. Not of furniture, not of finish. Of light.\n\nWe now write a lighting brief before we draw a plan. How does this room behave at 7am? At 4pm? At 10pm? What does the ceiling look like when the sun goes? What is the room's relationship to its own shadow?\n\nThe answers reshape everything that follows.",
         "category": "Craft",
         "read_time": 4,
@@ -591,7 +586,7 @@ SEED_BLOG = [
         "title": "Renovating an Older Home, Slowly",
         "slug": "renovating-older-home-slowly",
         "excerpt": "A case for the long renovation — twelve to eighteen months — and what it gives you back.",
-        "cover_image": "https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=1600",
+        "cover_image": "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg",
         "content": "Most renovation timelines are written by impatience. Six months. Four months. Sometimes ninety days.\n\nWe have done those projects and we have done their opposite. The opposite — a renovation that takes a year, sometimes longer — is almost always the better building.\n\nTime lets you change your mind. Time lets a wall be plastered three times until it is right. Time lets a piece of stone be replaced when it arrives wrong. Time lets you live in a room before it is finished and notice the things drawings cannot show.\n\nThe fast renovation is a financial product. The slow renovation is a home.",
         "category": "Practice",
         "read_time": 5,
