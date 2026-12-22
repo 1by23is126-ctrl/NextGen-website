@@ -1,22 +1,38 @@
 const envBackendUrl = process.env.REACT_APP_BACKEND_URL;
-const resolvedBase = (
+export const API_ORIGIN = (
   envBackendUrl && envBackendUrl.trim()
     ? envBackendUrl.trim()
     : "https://nextgen-website-yos5.onrender.com"
 ).replace(/\/+$/, "");
 
-export const API = `${resolvedBase}/api`;
+export const API = `${API_ORIGIN}/api`;
 
-const DEFAULT_TIMEOUT_MS = 15000;
-const CACHE_TTL_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 20000;
+const CACHE_TTL_MS = 30_000;
 const PUBLIC_GET_CACHE = new Map();
+
+export function resolveMediaUrl(src) {
+  if (!src || typeof src !== "string") return "";
+  if (src.startsWith("/api/")) {
+    return `${API_ORIGIN}${src}`;
+  }
+  return src;
+}
+
+export function invalidatePublicCache(prefixes = ["/projects", "/blog", "/stats"]) {
+  for (const key of Array.from(PUBLIC_GET_CACHE.keys())) {
+    if (prefixes.some((prefix) => key.startsWith(prefix))) {
+      PUBLIC_GET_CACHE.delete(key);
+    }
+  }
+}
 
 function buildUrl(path, params) {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   const url = new URL(`${API}${cleanPath}`);
   if (params && typeof params === "object") {
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null) {
+      if (v !== undefined && v !== null && v !== "") {
         url.searchParams.set(k, String(v));
       }
     });
@@ -25,16 +41,24 @@ function buildUrl(path, params) {
 }
 
 function isCacheablePublicGet(url) {
-  return url.startsWith("/projects") || url.startsWith("/blog") || url === "/stats";
+  return (
+    url === "/projects" ||
+    url.startsWith("/projects/") ||
+    url === "/blog" ||
+    url.startsWith("/blog/") ||
+    url === "/stats"
+  );
 }
 
 async function rawRequest(method, url, body, config = {}) {
   const controller = new AbortController();
   const timeoutMs = config.timeout || DEFAULT_TIMEOUT_MS;
-  const timer = typeof window !== "undefined" ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  const timer =
+    typeof window !== "undefined" ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
 
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(config.headers || {}),
   };
 
@@ -48,14 +72,19 @@ async function rawRequest(method, url, body, config = {}) {
       method,
       headers,
       credentials: "include",
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
       signal: controller.signal,
     });
 
-    const contentType = res.headers.get("content-type") || "";
-    const data = contentType.includes("application/json")
-      ? await res.json().catch(() => null)
-      : await res.text().catch(() => null);
+    let data;
+    if (config.responseType === "blob") {
+      data = res.ok ? await res.blob() : await res.json().catch(() => null);
+    } else {
+      const contentType = res.headers.get("content-type") || "";
+      data = contentType.includes("application/json")
+        ? await res.json().catch(() => null)
+        : await res.text().catch(() => null);
+    }
 
     if (!res.ok) {
       const err = new Error(`Request failed with status ${res.status}`);
@@ -77,6 +106,15 @@ function findCachedCollectionEntry(prefix) {
   return null;
 }
 
+function maybeInvalidateForMutation(url) {
+  if (url.includes("/projects") || url.includes("/media")) {
+    invalidatePublicCache(["/projects", "/stats"]);
+  }
+  if (url.includes("/blog") || url.includes("/media")) {
+    invalidatePublicCache(["/blog"]);
+  }
+}
+
 export const api = {
   get(url, config = {}) {
     if (!isCacheablePublicGet(url) || config.bypassCache) {
@@ -89,7 +127,6 @@ export const api = {
       return cached.promise;
     }
 
-    // Reuse full /projects cache for ?featured=true or /projects/:slug when available
     if (url === "/projects" && config.params?.featured === true) {
       const allProjectsPromise = findCachedCollectionEntry("/projects");
       if (allProjectsPromise) {
@@ -99,7 +136,7 @@ export const api = {
         }));
       }
     }
-    if (url.startsWith("/projects/") && url.length > "/projects/".length) {
+    if (url.startsWith("/projects/") && url.length > "/projects/".length && !config.params?.preview) {
       const slug = url.slice("/projects/".length);
       const allProjectsPromise = findCachedCollectionEntry("/projects");
       if (allProjectsPromise) {
@@ -131,33 +168,22 @@ export const api = {
   },
 
   post(url, data, config = {}) {
-    if (url.startsWith("/blog")) {
-      for (const k of PUBLIC_GET_CACHE.keys()) {
-        if (k.startsWith("/blog")) PUBLIC_GET_CACHE.delete(k);
-      }
-    }
+    maybeInvalidateForMutation(url);
     return rawRequest("POST", url, data, config);
   },
 
   put(url, data, config = {}) {
-    if (url.startsWith("/blog")) {
-      for (const k of PUBLIC_GET_CACHE.keys()) {
-        if (k.startsWith("/blog")) PUBLIC_GET_CACHE.delete(k);
-      }
-    }
+    maybeInvalidateForMutation(url);
     return rawRequest("PUT", url, data, config);
   },
 
   patch(url, data, config = {}) {
+    maybeInvalidateForMutation(url);
     return rawRequest("PATCH", url, data, config);
   },
 
   delete(url, config = {}) {
-    if (url.startsWith("/blog")) {
-      for (const k of PUBLIC_GET_CACHE.keys()) {
-        if (k.startsWith("/blog")) PUBLIC_GET_CACHE.delete(k);
-      }
-    }
+    maybeInvalidateForMutation(url);
     return rawRequest("DELETE", url, undefined, config);
   },
 };
@@ -165,12 +191,15 @@ export const api = {
 export function formatApiError(detail) {
   if (detail == null) return "Something went wrong. Please try again.";
   if (typeof detail === "string") return detail;
+  if (typeof detail === "object" && !Array.isArray(detail)) {
+    if (typeof detail.message === "string") return detail.message;
+    if (typeof detail.msg === "string") return detail.msg;
+  }
   if (Array.isArray(detail)) {
     return detail
       .map((e) => (e && typeof e.msg === "string" ? e.msg : JSON.stringify(e)))
       .filter(Boolean)
       .join(" ");
   }
-  if (detail && typeof detail.msg === "string") return detail.msg;
   return String(detail);
 }

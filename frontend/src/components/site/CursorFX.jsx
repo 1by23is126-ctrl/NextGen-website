@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 
 export default function CursorFX() {
   const { pathname } = useLocation();
-  const isWorkGallery = pathname.startsWith("/portfolio") || pathname.startsWith("/work");
+  const isWorkGallery = pathname.startsWith("/portfolio") || pathname.startsWith("/work") || pathname.startsWith("/admin");
 
   const deviceDisabled = useMemo(() => {
     if (typeof window === "undefined") return true;

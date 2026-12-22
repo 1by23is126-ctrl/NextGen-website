@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import BrandLogo from "@/components/site/BrandLogo";
 import PageMeta from "@/components/site/PageMeta";
-import { optimizeImageUrl } from "@/lib/utils";
+import { ADMIN_PLAYFAIR } from "@/components/admin/AdminUI";
 
 export default function AdminLoginPage() {
   const { user, login } = useAuth();
@@ -17,7 +17,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (user) navigate("/admin/leads", { replace: true });
+    if (user) navigate("/admin", { replace: true });
   }, [user, navigate]);
 
   const onSubmit = async (e) => {
@@ -27,56 +27,74 @@ export default function AdminLoginPage() {
     const res = await login(email, password);
     setLoading(false);
     if (res.ok) {
-      toast.success("Welcome back.");
-      navigate("/admin/leads", { replace: true });
+      toast.success("Signed in to Studio Command Centre.");
+      navigate("/admin", { replace: true });
     } else {
       setError(res.error || "Invalid credentials");
     }
   };
 
   return (
-    <div data-testid="admin-login-page" className="min-h-screen flex bg-[#FCFBF8]">
-      <PageMeta title="Studio Login" description="NextGen Interiors studio administration sign in." />
+    <div
+      data-testid="admin-login-page"
+      className="min-h-screen flex bg-[#0C0B0A] text-[#F5F2EB]"
+    >
+      <PageMeta
+        title="Studio Command Centre — Sign In"
+        description="NextGen Interiors studio administration and CMS sign in."
+      />
 
-      <div className="hidden md:flex md:w-1/2 bg-[#EFE6D6] text-[#241E18] relative overflow-hidden border-r border-[#D7C7AE]">
+      <div className="hidden md:flex md:w-1/2 bg-[#141311] relative overflow-hidden border-r border-[#26231F]">
         <img
-          src={optimizeImageUrl("https://images.pexels.com/photos/20418771/pexels-photo-20418771.jpeg", 1400, 80)}
-          alt="NextGen Interiors residence"
+          src="/assets/projects/prasad-residence/01-living-lounge-fluted-screen-960w.webp"
+          alt="NextGen Interiors architectural residence"
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0C0B0A] via-[#0C0B0A]/65 to-[#0C0B0A]/45" />
         <div className="relative z-10 p-12 lg:p-16 flex flex-col justify-between w-full">
           <Link to="/" aria-label="NextGen Interiors — Home" className="inline-flex items-center shrink-0">
-            <BrandLogo variant="nav" tone="light" className="h-14 w-auto" />
+            <BrandLogo variant="nav" tone="dark" className="h-14 w-auto" />
           </Link>
           <div>
-            <div className="ngi-overline text-[#9A7438] mb-4">
-              <span className="ngi-rule" />Studio Control
+            <div className="inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C8A46A] mb-4">
+              <span className="inline-block w-6 h-px bg-[#C8A46A]" aria-hidden="true" />
+              <span>Studio Command Centre</span>
             </div>
-            <h2 className="font-serif text-4xl lg:text-5xl font-light leading-tight text-[#241E18]">
-              The quiet panel behind the practice.
+            <h2
+              style={ADMIN_PLAYFAIR}
+              className="text-4xl lg:text-5xl font-normal leading-[1.08] text-[#F5F2EB]"
+            >
+              Architecture, analytics, and studio governance in one ledger.
             </h2>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
+      <div className="flex-1 flex items-center justify-center px-6 py-12 bg-[#0C0B0A]">
         <m.form
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+          transition={{ duration: 0.35 }}
           onSubmit={onSubmit}
-          className="w-full max-w-md"
+          className="w-full max-w-md bg-[#141311] border border-[#26231F] p-8 sm:p-10 rounded-[2px]"
         >
-          <div className="ngi-overline mb-4">
-            <span className="ngi-rule" />Studio Login
+          <div className="inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C8A46A] mb-4">
+            <span className="inline-block w-5 h-px bg-[#C8A46A]" aria-hidden="true" />
+            <span>Studio Access</span>
           </div>
-          <h1 className="font-serif text-4xl md:text-5xl font-light leading-tight mb-10 text-[#241E18]">
-            Welcome back.
+          <h1
+            style={ADMIN_PLAYFAIR}
+            className="text-3xl sm:text-4xl font-normal leading-tight mb-8 text-[#F5F2EB]"
+          >
+            Sign in.
           </h1>
 
           <div className="space-y-6">
             <div>
-              <label htmlFor="admin-login-email" className="ngi-page-label block mb-2">
+              <label
+                htmlFor="admin-login-email"
+                className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-[#A89F91] mb-2"
+              >
                 Email
               </label>
               <input
@@ -87,11 +105,14 @@ export default function AdminLoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 data-testid="admin-login-email"
-                className="w-full bg-white border border-[#D7C7AE] focus:border-[#7A5415] outline-none px-4 py-3 text-base rounded-[2px] text-[#241E18]"
+                className="w-full bg-[#1B1916] border border-[#2E2A24] focus:border-[#C8A46A] outline-none px-4 py-3 text-base rounded-[2px] text-[#F5F2EB]"
               />
             </div>
             <div>
-              <label htmlFor="admin-login-password" className="ngi-page-label block mb-2">
+              <label
+                htmlFor="admin-login-password"
+                className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-[#A89F91] mb-2"
+              >
                 Password
               </label>
               <input
@@ -102,11 +123,11 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 data-testid="admin-login-password"
-                className="w-full bg-white border border-[#D7C7AE] focus:border-[#7A5415] outline-none px-4 py-3 text-base rounded-[2px] text-[#241E18]"
+                className="w-full bg-[#1B1916] border border-[#2E2A24] focus:border-[#C8A46A] outline-none px-4 py-3 text-base rounded-[2px] text-[#F5F2EB]"
               />
             </div>
             {error && (
-              <p role="alert" data-testid="admin-login-error" className="text-sm text-red-700">
+              <p role="alert" data-testid="admin-login-error" className="text-sm text-[#FCA5A5]">
                 {error}
               </p>
             )}
@@ -114,17 +135,17 @@ export default function AdminLoginPage() {
               type="submit"
               disabled={loading}
               data-testid="admin-login-submit"
-              className="w-full ngi-button-primary disabled:opacity-60"
+              className="w-full bg-[#C8A46A] hover:bg-[#D8B77E] text-[#0C0B0A] font-semibold text-[11px] uppercase tracking-[0.22em] py-3.5 rounded-[2px] transition-colors disabled:opacity-60"
             >
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? "Authenticating…" : "Enter Command Centre"}
             </button>
           </div>
 
           <Link
             to="/"
-            className="mt-10 inline-block text-[10px] font-semibold tracking-[0.22em] uppercase text-[#5E4F3D] ngi-link-underline hover:text-[#7A5415]"
+            className="mt-8 inline-block text-[10px] font-semibold tracking-[0.22em] uppercase text-[#A89F91] hover:text-[#C8A46A] transition-colors"
           >
-            &larr; Back to site
+            &larr; Return to public site
           </Link>
         </m.form>
       </div>

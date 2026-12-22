@@ -850,8 +850,9 @@ const SelectedWorkItem = memo(function SelectedWorkItem({
 /* CURATED EXHIBITION OF SELECTED WORKS                                       */
 /* -------------------------------------------------------------------------- */
 const SelectedWorks = memo(function SelectedWorks({ projects }) {
-  const items = (projects.length ? projects : FEATURED_FALLBACK).slice(0, 3);
+  const items = projects.slice(0, 3);
   const [first, second, third] = items;
+  if (items.length === 0) return null;
 
   return (
     <section className="bg-[#FCFBF8] ngi-section" data-testid="home-featured">
@@ -1345,9 +1346,9 @@ export default function HomePage() {
   useEffect(() => {
     let active = true;
     api
-      .get("/projects", { params: { featured: true } })
+      .get("/projects", { params: { featured: true }, bypassCache: true })
       .then(({ data }) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setProjects(data);
         }
       })

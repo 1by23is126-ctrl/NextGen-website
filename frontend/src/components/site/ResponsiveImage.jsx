@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { resolveMediaUrl } from "@/lib/api";
 import { getResponsiveImageSets, optimizeImageUrl } from "@/lib/utils";
 
 /**
@@ -9,7 +10,7 @@ const ResponsivePicture = memo(function ResponsivePicture({
   src,
   alt,
   sizes = "(max-width: 768px) 100vw, (max-width: 1280px) 80vw, 1200px",
-  width = 1600,
+  width,
   height,
   quality = 84,
   className = "",
@@ -20,7 +21,8 @@ const ResponsivePicture = memo(function ResponsivePicture({
   preferMaster = false,
   style,
 }) {
-  const sets = getResponsiveImageSets(src);
+  const extraMeta = width && height ? { width, height } : undefined;
+  const sets = getResponsiveImageSets(src, extraMeta);
 
   if (sets) {
     const useOriginalDirect = sets.isLowRes;
@@ -49,18 +51,18 @@ const ResponsivePicture = memo(function ResponsivePicture({
     );
   }
 
-  // External URLs (e.g., Unsplash / Pexels)
+  const resolvedSrc = resolveMediaUrl(src);
   const isExternalOptimizable =
-    typeof src === "string" &&
-    (src.includes("images.unsplash.com") || src.includes("images.pexels.com"));
+    typeof resolvedSrc === "string" &&
+    (resolvedSrc.includes("images.unsplash.com") || resolvedSrc.includes("images.pexels.com"));
   const externalSrcSet = isExternalOptimizable
-    ? `${optimizeImageUrl(src, 480, quality)} 480w, ${optimizeImageUrl(src, 960, quality)} 960w, ${optimizeImageUrl(src, width, quality)} ${width}w`
+    ? `${optimizeImageUrl(resolvedSrc, 480, quality)} 480w, ${optimizeImageUrl(resolvedSrc, 960, quality)} 960w, ${optimizeImageUrl(resolvedSrc, width, quality)} ${width}w`
     : undefined;
 
   return (
     <picture className={pictureClassName}>
       <img
-        src={optimizeImageUrl(src, width, quality)}
+        src={optimizeImageUrl(resolvedSrc, width, quality)}
         srcSet={externalSrcSet}
         sizes={externalSrcSet ? sizes : undefined}
         alt={alt}

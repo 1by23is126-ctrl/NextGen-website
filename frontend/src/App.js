@@ -9,6 +9,7 @@ import BrandLogo from "@/components/site/BrandLogo";
 import HomePage from "@/pages/HomePage";
 import domAnimation from "@/lib/motionFeatures";
 import { EASING } from "@/lib/animationConfig";
+import { trackRouteVisit } from "@/lib/analytics";
 
 const SmoothScroll = lazy(() => import("@/components/site/SmoothScroll"));
 const CursorFX = lazy(() => import("@/components/site/CursorFX"));
@@ -33,6 +34,9 @@ const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 const AdminLoginPage = lazy(() => import("@/pages/admin/AdminLoginPage"));
 const AdminLayout = lazy(() => import("@/pages/admin/AdminLayout"));
+const AdminDashboardPage = lazy(() => import("@/pages/admin/AdminDashboardPage"));
+const AdminProjectsPage = lazy(() => import("@/pages/admin/AdminProjectsPage"));
+const AdminMediaPage = lazy(() => import("@/pages/admin/AdminMediaPage"));
 const AdminLeadsPage = lazy(() => import("@/pages/admin/AdminLeadsPage"));
 const AdminBlogPage = lazy(() => import("@/pages/admin/AdminBlogPage"));
 
@@ -133,6 +137,7 @@ function AppShell() {
       window.__ngiLenis.scrollTo(0, { immediate: true });
     }
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    trackRouteVisit(location.pathname);
   }, [location.pathname]);
 
   return (
@@ -179,7 +184,10 @@ function AppShell() {
 
               <Route path="/admin/login" element={<AdminLoginPage />} />
               <Route path="/admin" element={<AdminLayout />}>
-                <Route index element={<AdminLeadsPage />} />
+                <Route index element={<AdminDashboardPage />} />
+                <Route path="dashboard" element={<AdminDashboardPage />} />
+                <Route path="projects" element={<AdminProjectsPage />} />
+                <Route path="media" element={<AdminMediaPage />} />
                 <Route path="leads" element={<AdminLeadsPage />} />
                 <Route path="blog" element={<AdminBlogPage />} />
               </Route>

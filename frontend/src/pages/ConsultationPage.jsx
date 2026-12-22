@@ -40,6 +40,7 @@ const INITIAL_DATA = {
   budget: "",
   timeline: "",
   location: "",
+  preferred_date: "",
   name: "",
   email: "",
   phone: "",
@@ -393,27 +394,42 @@ export default function ConsultationPage() {
                       )}
                     </div>
                   </div>
-                  <div className="mt-8">
-                    <label htmlFor="consult-email" className="ngi-page-label block mb-2">
-                      Email *
-                    </label>
-                    <input
-                      id="consult-email"
-                      required
-                      type="email"
-                      autoComplete="email"
-                      value={data.email}
-                      onChange={updateField("email")}
-                      aria-invalid={Boolean(fieldErrors.email)}
-                      aria-describedby={fieldErrors.email ? "consult-email-error" : undefined}
-                      data-testid="consult-email"
-                      className={`ngi-input ${fieldErrors.email ? "border-[#991B1B]" : ""}`}
-                    />
-                    {fieldErrors.email && (
-                      <p id="consult-email-error" role="alert" className="mt-2 text-xs text-[#991B1B]">
-                        {fieldErrors.email}
-                      </p>
-                    )}
+                  <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                      <label htmlFor="consult-email" className="ngi-page-label block mb-2">
+                        Email *
+                      </label>
+                      <input
+                        id="consult-email"
+                        required
+                        type="email"
+                        autoComplete="email"
+                        value={data.email}
+                        onChange={updateField("email")}
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        aria-describedby={fieldErrors.email ? "consult-email-error" : undefined}
+                        data-testid="consult-email"
+                        className={`ngi-input ${fieldErrors.email ? "border-[#991B1B]" : ""}`}
+                      />
+                      {fieldErrors.email && (
+                        <p id="consult-email-error" role="alert" className="mt-2 text-xs text-[#991B1B]">
+                          {fieldErrors.email}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor="consult-date" className="ngi-page-label block mb-2">
+                        Preferred Consultation Date
+                      </label>
+                      <input
+                        id="consult-date"
+                        type="date"
+                        value={data.preferred_date}
+                        onChange={updateField("preferred_date")}
+                        data-testid="consult-date"
+                        className="ngi-input"
+                      />
+                    </div>
                   </div>
                   <div className="mt-8">
                     <label htmlFor="consult-message" className="ngi-page-label block mb-2">

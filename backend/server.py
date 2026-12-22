@@ -2,45 +2,73 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-import os
+import asyncio
+import csv
+import io
 import logging
+import os
+import re
+import time
+import uuid
+from collections import defaultdict
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import urlparse
+
 import bcrypt
 import jwt
-import uuid
-from datetime import datetime, timezone, timedelta
-from typing import List, Optional
-
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Depends, Response
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from pymongo import UpdateOne
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, Field, EmailStr
-from pymongo.errors import ConfigurationError
+
+from analytics_utils import (
+    aggregate_dashboard,
+    classify_device,
+    classify_referrer,
+    compute_visitor_hash,
+    is_bot_user_agent,
+)
+from db_adapter import init_database
+from media_utils import (
+    MediaStorage,
+    build_webp_variants_with_pillow,
+    compute_sha256,
+    find_media_references,
+    inspect_image_bytes,
+    read_upload_bounded,
+    sanitize_filename,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
 # ---------- DB ----------
 mongo_url = os.environ.get("MONGO_URL", "").strip()
+db_name = os.environ.get("DB_NAME", "nextgen_interiors")
 db_init_error: Optional[str] = None
-client: Optional[AsyncIOMotorClient] = None
+client = None
 db = None
 
 if not mongo_url:
     db_init_error = "MONGO_URL environment variable is not configured."
     logger.error(db_init_error)
 else:
-    parsed_host = urlparse(mongo_url).hostname or "<unknown-host>"
-    try:
-        client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
-        db = client[os.environ.get("DB_NAME", "nextgen_interiors")]
-    except ConfigurationError as exc:
-        db_init_error = f"MongoDB DNS/configuration failed for host '{parsed_host}': {exc}"
+    client, db, db_init_error = init_database(mongo_url, db_name)
+    if db_init_error:
         logger.error(db_init_error)
+
+media_store = MediaStorage()
 
 
 def get_db():
@@ -50,6 +78,70 @@ def get_db():
             detail=db_init_error or "Database connection is not initialized.",
         )
     return db
+
+
+# ---------- Rate Limiting ----------
+class SlidingRateLimiter:
+    def __init__(self):
+        self._buckets: Dict[str, List[float]] = defaultdict(list)
+
+    def check(self, key: str, limit: int, window_seconds: int) -> None:
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        entries = [t for t in self._buckets[key] if t > cutoff]
+        if len(self._buckets) > 2000:
+            stale = [k for k, vals in self._buckets.items() if not vals or vals[-1] < cutoff]
+            for sk in stale:
+                del self._buckets[sk]
+        if len(entries) >= limit:
+            self._buckets[key] = entries
+            raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+        entries.append(now)
+        self._buckets[key] = entries
+
+
+rate_limiter = SlidingRateLimiter()
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() == "true" or bool(os.environ.get("RENDER"))
+
+
+def get_client_ip(request: Request) -> str:
+    if TRUST_PROXY:
+        fwd = request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        if fwd:
+            return fwd
+    return request.client.host if request.client else "0.0.0.0"
+
+
+def get_allowed_origins() -> List[str]:
+    return [
+        origin.strip().rstrip("/")
+        for origin in os.environ.get(
+            "CORS_ORIGINS",
+            "http://localhost:3000,http://localhost:3001,http://localhost:3002,https://next-gen-website-rho.vercel.app",
+        ).split(",")
+        if origin.strip()
+    ]
+
+
+def verify_cookie_csrf(request: Request) -> None:
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        return
+    if not request.cookies.get("access_token"):
+        return
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    referer = request.headers.get("Referer") or ""
+    allowed = set(get_allowed_origins())
+    if origin:
+        if origin not in allowed:
+            raise HTTPException(status_code=403, detail="Cross-site request blocked")
+        return
+    if referer:
+        parsed_ref = f"{urlparse(referer).scheme}://{urlparse(referer).netloc}".rstrip("/")
+        if parsed_ref not in allowed:
+            raise HTTPException(status_code=403, detail="Cross-site request blocked")
 
 
 # ---------- Auth helpers ----------
@@ -82,21 +174,49 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def create_access_token(user_id: str, email: str) -> str:
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(hours=8),
+        "iat": now.timestamp(),
+        "exp": now + timedelta(hours=8),
         "type": "access",
     }
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 
-async def get_current_user(request: Request) -> dict:
-    token = request.cookies.get("access_token")
+def extract_token(request: Request) -> Optional[str]:
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        return auth[7:]
+    return request.cookies.get("access_token")
+
+
+async def resolve_optional_admin(request: Request) -> Optional[dict]:
+    token = extract_token(request)
     if not token:
-        auth = request.headers.get("Authorization", "")
-        if auth.startswith("Bearer "):
-            token = auth[7:]
+        return None
+    try:
+        payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            return None
+        active_db = get_db()
+        user = await active_db.users.find_one({"id": payload["sub"]})
+        if not user or user.get("role") != "admin":
+            return None
+        revoked_before = user.get("tokens_revoked_before")
+        if revoked_before and payload.get("iat") and float(payload["iat"]) < float(revoked_before):
+            return None
+        user.pop("password_hash", None)
+        user.pop("_id", None)
+        return user
+    except Exception:
+        return None
+
+
+async def get_current_user(request: Request) -> dict:
+    verify_cookie_csrf(request)
+    token = extract_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
@@ -109,6 +229,9 @@ async def get_current_user(request: Request) -> dict:
             raise HTTPException(status_code=401, detail="User not found")
         if user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Admin access required")
+        revoked_before = user.get("tokens_revoked_before")
+        if revoked_before and payload.get("iat") and float(payload["iat"]) < float(revoked_before):
+            raise HTTPException(status_code=401, detail="Session revoked")
         user.pop("password_hash", None)
         user.pop("_id", None)
         return user
@@ -116,6 +239,40 @@ async def get_current_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+# ---------- Validators & Helpers ----------
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+ALLOWED_LEAD_STATUSES = {"new", "contacted", "scheduled", "completed", "closed", "qualified"}
+
+
+def validate_safe_image_url(value: str) -> str:
+    v = (value or "").strip()
+    if not v:
+        return v
+    if v.startswith("/assets/") or v.startswith("/api/media/"):
+        if ".." in v:
+            raise ValueError("Invalid media path")
+        return v
+    parsed = urlparse(v)
+    if parsed.scheme in ("https", "http") and parsed.netloc:
+        return v
+    raise ValueError("Image URL must use https://, /assets/, or /api/media/")
+
+
+def extract_media_id(url: Optional[str]) -> Optional[str]:
+    if not url:
+        return None
+    m = re.search(r"/api/media/([a-fA-F0-9-]+)", url)
+    return m.group(1) if m else None
+
+
+def csv_safe(val: Any) -> str:
+    s = "" if val is None else str(val)
+    stripped = s.lstrip(" \t\r\n")
+    if (s and s[0] in ("=", "+", "-", "@", "\t", "\r", "\n")) or (stripped and stripped[0] in ("=", "+", "-", "@")):
+        return f"'{s}"
+    return s
 
 
 # ---------- Models ----------
@@ -132,8 +289,9 @@ class LeadCreate(BaseModel):
     budget: Optional[str] = Field(default=None, max_length=120)
     timeline: Optional[str] = Field(default=None, max_length=120)
     location: Optional[str] = Field(default=None, max_length=160)
+    preferred_date: Optional[str] = Field(default=None, max_length=40)
     message: Optional[str] = Field(default=None, max_length=4000)
-    source: Optional[str] = Field(default="contact", max_length=40)  # contact | consultation
+    source: Optional[str] = Field(default="contact", max_length=40)
 
 
 class Lead(BaseModel):
@@ -145,14 +303,19 @@ class Lead(BaseModel):
     budget: Optional[str] = None
     timeline: Optional[str] = None
     location: Optional[str] = None
+    preferred_date: Optional[str] = None
     message: Optional[str] = None
     source: Optional[str] = "contact"
-    status: str = "new"  # new | contacted | qualified | closed
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    status: str = "new"  # new | contacted | scheduled | completed | closed
+    notes: str = ""
+    created_at: str = Field(default_factory=utc_now_iso)
+    updated_at: str = Field(default_factory=utc_now_iso)
 
 
-class LeadStatusUpdate(BaseModel):
-    status: str = Field(..., pattern="^(new|contacted|qualified|closed)$")
+class LeadUpdate(BaseModel):
+    status: Optional[str] = None
+    preferred_date: Optional[str] = Field(default=None, max_length=40)
+    notes: Optional[str] = Field(default=None, max_length=10000)
 
 
 class BlogPostCreate(BaseModel):
@@ -166,46 +329,245 @@ class BlogPostCreate(BaseModel):
     author: Optional[str] = Field(default="NextGen Studio", max_length=120)
     published: bool = True
 
+    @field_validator("slug")
+    @classmethod
+    def check_blog_slug(cls, v: str) -> str:
+        s = v.strip().lower()
+        if not SLUG_RE.match(s):
+            raise ValueError("Slug must contain lowercase letters, numbers, and hyphens only")
+        return s
+
+    @field_validator("cover_image")
+    @classmethod
+    def check_cover_url(cls, v: str) -> str:
+        return validate_safe_image_url(v)
+
 
 class BlogPost(BlogPostCreate):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = Field(default_factory=utc_now_iso)
+    updated_at: str = Field(default_factory=utc_now_iso)
 
 
-class Project(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    slug: str
-    title: str
-    category: str  # residential | commercial | kitchen | bedroom | office | villa | apartment
-    location: str
-    year: int
-    area: str
-    duration: str
-    cover_image: str
-    gallery: List[str] = []
-    overview: str
-    challenge: str
-    concept: str
-    materials: List[str] = []
-    timeline_phases: List[dict] = []
-    testimonial_quote: Optional[str] = None
-    testimonial_author: Optional[str] = None
+class GalleryItem(BaseModel):
+    media_id: Optional[str] = None
+    src: str = Field(..., min_length=1, max_length=1000)
+    alt: str = Field(default="", max_length=320)
+    caption: str = Field(default="", max_length=500)
+    width: Optional[int] = None
+    height: Optional[int] = None
+    order: int = 0
+
+    @field_validator("src")
+    @classmethod
+    def check_src(cls, v: str) -> str:
+        return validate_safe_image_url(v)
+
+
+class TimelinePhase(BaseModel):
+    phase: str = Field(..., min_length=1, max_length=120)
+    duration: str = Field(..., min_length=1, max_length=80)
+
+
+class ProjectCreate(BaseModel):
+    slug: str = Field(..., min_length=2, max_length=200)
+    title: str = Field(..., min_length=2, max_length=240)
+    category: str = Field(default="residence", min_length=2, max_length=80)
+    status: Literal["draft", "published"] = "published"
+    sort_order: int = 0
     featured: bool = False
+    location: str = Field(..., min_length=2, max_length=180)
+    year: int = Field(default=2025, ge=1990, le=2100)
+    area: str = Field(default="", max_length=80)
+    duration: str = Field(default="", max_length=80)
+    cover_image: str = Field(..., min_length=2, max_length=1000)
+    cover_media_id: Optional[str] = None
+    cover_width: Optional[int] = None
+    cover_height: Optional[int] = None
+    cover_alt: str = Field(default="", max_length=320)
+    gallery: List[str] = []
+    gallery_meta: List[GalleryItem] = []
+    overview: str = Field(default="", max_length=3000)
+    challenge: str = Field(default="", max_length=3000)
+    concept: str = Field(default="", max_length=3000)
+    materials: List[str] = []
+    timeline_phases: List[TimelinePhase] = []
+    testimonial_quote: Optional[str] = Field(default=None, max_length=1500)
+    testimonial_author: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("slug")
+    @classmethod
+    def check_slug(cls, v: str) -> str:
+        s = v.strip().lower()
+        if not SLUG_RE.match(s):
+            raise ValueError("Slug must contain lowercase letters, numbers, and hyphens only")
+        return s
+
+    @field_validator("cover_image")
+    @classmethod
+    def check_cover(cls, v: str) -> str:
+        return validate_safe_image_url(v)
+
+    @field_validator("gallery")
+    @classmethod
+    def check_gallery_urls(cls, items: List[str]) -> List[str]:
+        return [validate_safe_image_url(i) for i in items if i and i.strip()]
+
+
+class ProjectPatch(BaseModel):
+    status: Optional[Literal["draft", "published"]] = None
+    featured: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+
+class ProjectReorderInput(BaseModel):
+    ordered_ids: List[str] = Field(..., min_length=1)
+
+
+class Project(ProjectCreate):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    created_at: str = Field(default_factory=utc_now_iso)
+    updated_at: str = Field(default_factory=utc_now_iso)
+
+
+class MediaVariant(BaseModel):
+    key: str
+    url: str
+    width: int
+    height: int
+    bytes: int
+    mime_type: str
+
+
+class MediaAsset(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    filename: str
+    alt: str = ""
+    caption: str = ""
+    mime_type: str
+    storage_backend: Literal["s3", "gridfs"] = "gridfs"
+    width: int
+    height: int
+    bytes: int
+    sha256: str
+    url: str
+    variants: Dict[str, MediaVariant] = {}
+    project_ids: List[str] = []
+    tags: List[str] = []
+    created_at: str = Field(default_factory=utc_now_iso)
+    updated_at: str = Field(default_factory=utc_now_iso)
+
+
+class MediaUpdate(BaseModel):
+    alt: Optional[str] = Field(default=None, max_length=320)
+    caption: Optional[str] = Field(default=None, max_length=500)
+    tags: Optional[List[str]] = None
+    project_ids: Optional[List[str]] = None
+
+
+class AnalyticsEventIn(BaseModel):
+    session_id: str = Field(..., min_length=4, max_length=64)
+    path: str = Field(..., min_length=1, max_length=300)
+    project_slug: Optional[str] = Field(default=None, max_length=200)
+    event_type: Literal["page_view", "project_view", "consultation_start", "lead_submit"] = "page_view"
+    referrer: Optional[str] = Field(default=None, max_length=500)
+    utm_source: Optional[str] = Field(default=None, max_length=100)
+    viewport_width: Optional[int] = Field(default=None, ge=100, le=10000)
+
+
+# ---------- Project Normalization & Sync Helpers ----------
+async def normalize_project_payload(raw: Dict[str, Any], active_db: Optional[Any] = None) -> Dict[str, Any]:
+    data = dict(raw)
+    gallery_meta = list(data.get("gallery_meta") or [])
+    gallery = list(data.get("gallery") or [])
+
+    if gallery_meta:
+        gallery_meta = sorted(gallery_meta, key=lambda item: item.get("order", 0))
+        cleaned_meta: List[Dict[str, Any]] = []
+        for idx, item in enumerate(gallery_meta):
+            entry = dict(item)
+            entry["order"] = idx
+            extracted_id = extract_media_id(entry.get("src"))
+            entry["media_id"] = extracted_id or entry.get("media_id")
+            if active_db is not None and entry.get("media_id") and (not entry.get("width") or not entry.get("height")):
+                m_doc = await active_db.media.find_one({"id": entry["media_id"]}, {"_id": 0})
+                if m_doc:
+                    entry["width"] = m_doc.get("width")
+                    entry["height"] = m_doc.get("height")
+            cleaned_meta.append(entry)
+        data["gallery_meta"] = cleaned_meta
+        data["gallery"] = [item["src"] for item in cleaned_meta]
+    elif gallery:
+        cleaned_meta = []
+        for idx, src in enumerate(gallery):
+            mid = extract_media_id(src)
+            w_val = None
+            h_val = None
+            if active_db is not None and mid:
+                m_doc = await active_db.media.find_one({"id": mid}, {"_id": 0})
+                if m_doc:
+                    w_val, h_val = m_doc.get("width"), m_doc.get("height")
+            cleaned_meta.append({
+                "media_id": mid,
+                "src": src,
+                "alt": "",
+                "caption": "",
+                "width": w_val,
+                "height": h_val,
+                "order": idx,
+            })
+        data["gallery_meta"] = cleaned_meta
+
+    cover_extracted = extract_media_id(data.get("cover_image"))
+    data["cover_media_id"] = cover_extracted
+    if active_db is not None and cover_extracted and (not data.get("cover_width") or not data.get("cover_height")):
+        c_doc = await active_db.media.find_one({"id": cover_extracted}, {"_id": 0})
+        if c_doc:
+            data["cover_width"] = c_doc.get("width")
+            data["cover_height"] = c_doc.get("height")
+    elif not cover_extracted:
+        data["cover_width"] = data.get("cover_width")
+        data["cover_height"] = data.get("cover_height")
+    return data
+
+
+async def sync_media_project_links(active_db: Any, project_id: str, project_doc: Dict[str, Any]) -> None:
+    linked_ids = set()
+    if project_doc.get("cover_media_id"):
+        linked_ids.add(project_doc["cover_media_id"])
+    for item in project_doc.get("gallery_meta") or []:
+        if item.get("media_id"):
+            linked_ids.add(item["media_id"])
+
+    # Unlink media removed from this project and link current assets
+    async for m_doc in active_db.media.find({"project_ids": project_id}, {"_id": 0}):
+        if m_doc.get("id") not in linked_ids:
+            await active_db.media.update_one({"id": m_doc["id"]}, {"$pull": {"project_ids": project_id}})
+    for mid in linked_ids:
+        await active_db.media.update_one({"id": mid}, {"$addToSet": {"project_ids": project_id}})
 
 
 # ---------- App ----------
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
+    try:
+        get_jwt_secret()
+    except RuntimeError as exc:
+        logger.error("JWT configuration issue: %s", exc)
     if db is not None:
         try:
             await db.users.create_index("email", unique=True)
             await db.projects.create_index("slug", unique=True)
+            await db.projects.create_index([("status", 1), ("sort_order", 1), ("year", -1)])
             await db.blog_posts.create_index("slug", unique=True)
             await db.leads.create_index("created_at")
+            await db.leads.create_index("status")
+            await db.media.create_index("created_at")
+            await db.analytics_events.create_index("timestamp")
+            await db.analytics_events.create_index([("event_type", 1), ("timestamp", -1)])
             await seed_admin()
             await seed_data()
-            logger.info("Startup complete")
+            logger.info("Startup complete (storage=%s, sqlite=%s)", media_store.backend_name, getattr(db, "is_sqlite", False))
         except Exception as exc:
             logger.warning("Database startup tasks skipped: %s", exc)
     else:
@@ -221,7 +583,7 @@ api_router = APIRouter(prefix="/api")
 
 @api_router.get("/")
 async def root():
-    return {"name": "NextGen Interiors API", "version": "1.0.0"}
+    return {"name": "NextGen Interiors API", "version": "2.0.0"}
 
 
 @api_router.get("/health")
@@ -235,12 +597,17 @@ async def health():
         await client.admin.command("ping")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Database unreachable: {type(exc).__name__}")
-    return {"status": "ok", "database": "connected"}
+    return {
+        "status": "ok",
+        "database": "connected",
+        "media_storage": media_store.backend_name,
+    }
 
 
 # ---------- Auth ----------
 @api_router.post("/auth/login")
-async def login(data: LoginInput, response: Response):
+async def login(data: LoginInput, request: Request, response: Response):
+    rate_limiter.check(f"login:{get_client_ip(request)}", limit=15, window_seconds=60)
     active_db = get_db()
     email = data.email.lower().strip()
     user = await active_db.users.find_one({"email": email})
@@ -263,7 +630,13 @@ async def login(data: LoginInput, response: Response):
 
 
 @api_router.post("/auth/logout")
-async def logout(response: Response, user: dict = Depends(get_current_user)):
+async def logout(response: Response, revoke_all: bool = False, user: dict = Depends(get_current_user)):
+    if revoke_all:
+        active_db = get_db()
+        await active_db.users.update_one(
+            {"id": user["id"]},
+            {"$set": {"tokens_revoked_before": datetime.now(timezone.utc).timestamp()}},
+        )
     response.delete_cookie(
         "access_token",
         path="/",
@@ -278,29 +651,226 @@ async def me(user: dict = Depends(get_current_user)):
     return user
 
 
-# ---------- Leads ----------
-@api_router.post("/leads", response_model=Lead)
-async def create_lead(data: LeadCreate):
+# ---------- Analytics ----------
+@api_router.post("/analytics/events", status_code=202)
+async def record_analytics_event(payload: AnalyticsEventIn, request: Request):
+    rate_limiter.check(f"analytics:{get_client_ip(request)}", limit=120, window_seconds=60)
+    ua = request.headers.get("User-Agent", "")
+    if payload.path.startswith("/admin") or is_bot_user_agent(ua):
+        return {"recorded": False}
+
     active_db = get_db()
-    lead = Lead(**data.model_dump())
+    salt = os.environ.get("JWT_SECRET", "nextgen-analytics-salt")
+    vhash = compute_visitor_hash(get_client_ip(request), ua, salt)
+    own_hosts = ("nextgeninteriors", "next-gen-website", "localhost", "127.0.0.1")
+    ref_src = classify_referrer(payload.referrer, payload.utm_source, own_hosts)
+    device = classify_device(payload.viewport_width, ua)
+
+    doc = {
+        "id": str(uuid.uuid4()),
+        "session_id": payload.session_id,
+        "visitor_hash": vhash,
+        "path": payload.path,
+        "project_slug": payload.project_slug,
+        "event_type": payload.event_type,
+        "referrer_source": ref_src,
+        "device_type": device,
+        "timestamp": utc_now_iso(),
+    }
+    await active_db.analytics_events.insert_one(doc)
+    return {"recorded": True}
+
+
+@api_router.get("/admin/dashboard")
+@api_router.get("/admin/analytics")
+async def admin_dashboard(
+    range: str = "30d",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    active_db = get_db()
+    return await aggregate_dashboard(active_db, range_key=range, date_from=date_from, date_to=date_to)
+
+
+# ---------- Leads & Consultations ----------
+@api_router.post("/leads", response_model=Lead)
+async def create_lead(data: LeadCreate, request: Request):
+    rate_limiter.check(f"leads:{get_client_ip(request)}", limit=20, window_seconds=600)
+    active_db = get_db()
+    norm_email = str(data.email).strip().lower()
+    norm_source = (data.source or "contact").strip().lower()
+
+    # Prevent accidental duplicate form submissions within a 5-minute window
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    recent = await active_db.leads.find(
+        {"email": norm_email, "created_at": {"$gte": cutoff}},
+        {"_id": 0},
+    ).sort("created_at", -1).to_list(length=5)
+    for existing in recent:
+        if (existing.get("source") or "contact").lower() == norm_source and (existing.get("message") or "").strip() == (data.message or "").strip():
+            return Lead(**existing)
+
+    lead_payload = data.model_dump()
+    lead_payload["email"] = norm_email
+    lead_payload["source"] = norm_source
+    lead = Lead(**lead_payload)
     await active_db.leads.insert_one(lead.model_dump())
+
+    # Also record conversion event for analytics accuracy without failing submission
+    try:
+        salt = os.environ.get("JWT_SECRET", "nextgen-analytics-salt")
+        ua = request.headers.get("User-Agent", "")
+        await active_db.analytics_events.insert_one({
+            "id": str(uuid.uuid4()),
+            "session_id": f"lead-{lead.id[:12]}",
+            "visitor_hash": compute_visitor_hash(get_client_ip(request), ua, salt),
+            "path": "/consultation" if norm_source == "consultation" else "/contact",
+            "project_slug": None,
+            "event_type": "lead_submit",
+            "referrer_source": "direct",
+            "device_type": classify_device(None, ua),
+            "timestamp": utc_now_iso(),
+        })
+    except Exception:
+        pass
+
     return lead
 
 
+async def _query_leads(
+    active_db: Any,
+    status: Optional[str] = None,
+    source: Optional[str] = None,
+    q: Optional[str] = None,
+    sort: str = "desc",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+) -> List[Lead]:
+    direction = 1 if sort == "asc" else -1
+    docs = await active_db.leads.find({}, {"_id": 0}).sort("created_at", direction).to_list(length=5000)
+
+    out: List[Lead] = []
+    q_lower = q.strip().lower() if q else ""
+    for doc in docs:
+        raw_status = doc.get("status", "new")
+        # Normalize legacy 'qualified' seamlessly while matching filters
+        norm_status = "scheduled" if raw_status == "qualified" else raw_status
+        doc["status"] = norm_status
+
+        if status and status != "all" and norm_status != status:
+            continue
+        if source and source != "all" and (doc.get("source") or "contact") != source:
+            continue
+        created = str(doc.get("created_at") or "")
+        if date_from and created[:10] < date_from:
+            continue
+        if date_to and created[:10] > date_to:
+            continue
+        if q_lower:
+            haystack = " ".join(
+                str(doc.get(k) or "")
+                for k in ("name", "email", "phone", "project_type", "location", "message", "notes")
+            ).lower()
+            if q_lower not in haystack:
+                continue
+        out.append(Lead(**doc))
+    return out
+
+
 @api_router.get("/leads", response_model=List[Lead])
-async def list_leads(user: dict = Depends(get_current_user)):
+async def list_leads(
+    status: Optional[str] = None,
+    source: Optional[str] = None,
+    q: Optional[str] = None,
+    sort: str = "desc",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
     active_db = get_db()
-    cursor = active_db.leads.find({}, {"_id": 0}).sort("created_at", -1)
-    return [Lead(**doc) async for doc in cursor]
+    return await _query_leads(active_db, status=status, source=source, q=q, sort=sort, date_from=date_from, date_to=date_to)
 
 
-@api_router.patch("/leads/{lead_id}")
-async def update_lead_status(lead_id: str, payload: LeadStatusUpdate, user: dict = Depends(get_current_user)):
+@api_router.get("/admin/leads/export.csv")
+async def export_leads_csv(
+    status: Optional[str] = None,
+    source: Optional[str] = None,
+    q: Optional[str] = None,
+    sort: str = "desc",
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
     active_db = get_db()
-    result = await active_db.leads.update_one({"id": lead_id}, {"$set": {"status": payload.status}})
-    if result.matched_count == 0:
+    rows = await _query_leads(active_db, status=status, source=source, q=q, sort=sort, date_from=date_from, date_to=date_to)
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    writer = csv.writer(buf)
+    writer.writerow([
+        "ID",
+        "Name",
+        "Email",
+        "Phone",
+        "Source",
+        "Status",
+        "Project Type",
+        "Budget",
+        "Timeline",
+        "Location",
+        "Consultation Date",
+        "Requirements",
+        "Internal Notes",
+        "Submitted At",
+    ])
+    for item in rows:
+        writer.writerow([
+            csv_safe(item.id),
+            csv_safe(item.name),
+            csv_safe(item.email),
+            csv_safe(item.phone),
+            csv_safe(item.source),
+            csv_safe(item.status),
+            csv_safe(item.project_type),
+            csv_safe(item.budget),
+            csv_safe(item.timeline),
+            csv_safe(item.location),
+            csv_safe(item.preferred_date),
+            csv_safe(item.message),
+            csv_safe(item.notes),
+            csv_safe(item.created_at),
+        ])
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return Response(
+        content=buf.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="nextgen-enquiries-{stamp}.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@api_router.patch("/leads/{lead_id}", response_model=Lead)
+async def update_lead(lead_id: str, payload: LeadUpdate, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.leads.find_one({"id": lead_id}, {"_id": 0})
+    if not doc:
         raise HTTPException(status_code=404, detail="Lead not found")
-    return {"success": True}
+
+    updates: Dict[str, Any] = {"updated_at": utc_now_iso()}
+    if payload.status is not None:
+        if payload.status not in ALLOWED_LEAD_STATUSES:
+            raise HTTPException(status_code=400, detail="Invalid lead status")
+        updates["status"] = "scheduled" if payload.status == "qualified" else payload.status
+    if payload.preferred_date is not None:
+        updates["preferred_date"] = payload.preferred_date
+    if payload.notes is not None:
+        updates["notes"] = payload.notes
+
+    await active_db.leads.update_one({"id": lead_id}, {"$set": updates})
+    doc.update(updates)
+    return Lead(**doc)
 
 
 @api_router.delete("/leads/{lead_id}")
@@ -323,11 +893,11 @@ async def admin_list_blog(user: dict = Depends(get_current_user)):
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(response: Response, category: Optional[str] = None, limit: int = 50, offset: int = 0):
     active_db = get_db()
-    query = {"published": True}
+    query: Dict[str, Any] = {"published": True}
     if category and category != "all":
         query["category"] = category
     cursor = active_db.blog_posts.find(query, {"_id": 0}).sort("created_at", -1).skip(max(0, offset)).limit(min(max(1, limit), 100))
-    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return [BlogPost(**doc) async for doc in cursor]
 
 
@@ -337,7 +907,7 @@ async def get_blog(slug: str, response: Response):
     doc = await active_db.blog_posts.find_one({"slug": slug, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
-    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return BlogPost(**doc)
 
 
@@ -362,7 +932,7 @@ async def update_blog(post_id: str, data: BlogPostCreate, user: dict = Depends(g
     if conflict:
         raise HTTPException(status_code=400, detail="Slug already exists")
     update = data.model_dump()
-    update["updated_at"] = datetime.now(timezone.utc).isoformat()
+    update["updated_at"] = utc_now_iso()
     await active_db.blog_posts.update_one({"id": post_id}, {"$set": update})
     doc.update(update)
     return BlogPost(**doc)
@@ -377,35 +947,542 @@ async def delete_blog(post_id: str, user: dict = Depends(get_current_user)):
     return {"success": True}
 
 
-# ---------- Projects ----------
+# ---------- Projects (Public & Admin CMS) ----------
 @api_router.get("/projects", response_model=List[Project])
-async def list_projects(response: Response, category: Optional[str] = None, featured: Optional[bool] = None, limit: int = 50, offset: int = 0):
+async def list_projects(
+    response: Response,
+    category: Optional[str] = None,
+    featured: Optional[bool] = None,
+    limit: int = 50,
+    offset: int = 0,
+):
     active_db = get_db()
-    query = {}
+    query: Dict[str, Any] = {"status": {"$ne": "draft"}}
     if category and category != "all":
         query["category"] = category
     if featured is not None:
         query["featured"] = featured
-    cursor = active_db.projects.find(query, {"_id": 0}).sort("year", -1).skip(max(0, offset)).limit(min(max(1, limit), 100))
-    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
-    return [Project(**doc) async for doc in cursor]
+    docs = (
+        await active_db.projects.find(query, {"_id": 0})
+        .sort([("sort_order", 1), ("year", -1)])
+        .skip(max(0, offset))
+        .limit(min(max(1, limit), 100))
+        .to_list(length=100)
+    )
+    response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return [Project(**doc) for doc in docs]
 
 
 @api_router.get("/projects/{slug}", response_model=Project)
-async def get_project(slug: str, response: Response):
+async def get_project(
+    slug: str,
+    request: Request,
+    response: Response,
+    preview: bool = False,
+):
     active_db = get_db()
     doc = await active_db.projects.find_one({"slug": slug}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Project not found")
-    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
+    if doc.get("status", "published") == "draft":
+        admin = await resolve_optional_admin(request) if preview else None
+        if not admin:
+            raise HTTPException(status_code=404, detail="Project not found")
+        response.headers["Cache-Control"] = "no-store"
+    else:
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return Project(**doc)
+
+
+@api_router.get("/admin/projects", response_model=List[Project])
+async def admin_list_projects(
+    status: str = "all",
+    category: Optional[str] = None,
+    q: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    active_db = get_db()
+    docs = await active_db.projects.find({}, {"_id": 0}).sort([("sort_order", 1), ("year", -1)]).to_list(length=500)
+    q_lower = q.strip().lower() if q else ""
+    out: List[Project] = []
+    for doc in docs:
+        st = doc.get("status", "published")
+        if status != "all" and st != status:
+            continue
+        if category and category != "all" and doc.get("category") != category:
+            continue
+        if q_lower:
+            hay = f"{doc.get('title', '')} {doc.get('slug', '')} {doc.get('location', '')}".lower()
+            if q_lower not in hay:
+                continue
+        out.append(Project(**doc))
+    return out
+
+
+@api_router.get("/admin/projects/{project_id}", response_model=Project)
+async def admin_get_project(project_id: str, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.projects.find_one({"$or": [{"id": project_id}, {"slug": project_id}]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return Project(**doc)
+
+
+@api_router.post("/admin/projects", response_model=Project)
+async def admin_create_project(data: ProjectCreate, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    existing = await active_db.projects.find_one({"slug": data.slug})
+    if existing:
+        raise HTTPException(status_code=400, detail="Project slug already exists")
+    payload = await normalize_project_payload(data.model_dump(), active_db)
+    if not payload.get("sort_order"):
+        existing_all = await active_db.projects.find({}, {"_id": 0, "sort_order": 1}).to_list(length=500)
+        max_order = max((int(p.get("sort_order") or 0) for p in existing_all), default=0)
+        payload["sort_order"] = max_order + 10 if existing_all else 10
+    project = Project(**payload)
+    doc = project.model_dump()
+    await active_db.projects.insert_one(doc)
+    await sync_media_project_links(active_db, project.id, doc)
+    return project
+
+
+@api_router.put("/admin/projects/{project_id}", response_model=Project)
+async def admin_update_project(project_id: str, data: ProjectCreate, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.projects.find_one({"$or": [{"id": project_id}, {"slug": project_id}]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Project not found")
+    conflict = await active_db.projects.find_one({"slug": data.slug, "id": {"$ne": doc["id"]}})
+    if conflict:
+        raise HTTPException(status_code=400, detail="Another project already uses this slug")
+    updates = await normalize_project_payload(data.model_dump(), active_db)
+    if data.sort_order == 0 and doc.get("sort_order"):
+        updates["sort_order"] = doc["sort_order"]
+    updates["updated_at"] = utc_now_iso()
+    await active_db.projects.update_one({"id": doc["id"]}, {"$set": updates})
+    doc.update(updates)
+    await sync_media_project_links(active_db, doc["id"], doc)
+    return Project(**doc)
+
+
+@api_router.patch("/admin/projects/{project_id}", response_model=Project)
+async def admin_patch_project(project_id: str, payload: ProjectPatch, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.projects.find_one({"$or": [{"id": project_id}, {"slug": project_id}]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Project not found")
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    updates["updated_at"] = utc_now_iso()
+    await active_db.projects.update_one({"id": doc["id"]}, {"$set": updates})
+    doc.update(updates)
+    return Project(**doc)
+
+
+@api_router.post("/admin/projects/reorder")
+async def admin_reorder_projects(payload: ProjectReorderInput, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    now = utc_now_iso()
+    ops = [
+        UpdateOne({"id": pid}, {"$set": {"sort_order": idx * 10, "updated_at": now}})
+        for idx, pid in enumerate(payload.ordered_ids)
+    ]
+    if ops:
+        await active_db.projects.bulk_write(ops)
+    return {"success": True}
+
+
+@api_router.delete("/admin/projects/{project_id}")
+async def admin_delete_project(project_id: str, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.projects.find_one({"$or": [{"id": project_id}, {"slug": project_id}]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Project not found")
+    real_id = doc["id"]
+    await active_db.projects.delete_one({"id": real_id})
+    # Safely unlink project_ids on media assets without deleting shared photography
+    await active_db.media.update_many({"project_ids": real_id}, {"$pull": {"project_ids": real_id}})
+    return {"success": True}
+
+
+# ---------- Media Library (Persistent S3 / GridFS) ----------
+async def _store_media_binary_and_variants(
+    active_db: Any,
+    media_id: str,
+    filename: str,
+    raw_bytes: bytes,
+    pre_variants: Optional[Dict[int, bytes]] = None,
+) -> Dict[str, Any]:
+    mime, orig_w, orig_h = inspect_image_bytes(raw_bytes)
+    sha = compute_sha256(raw_bytes)
+    backend = media_store.backend_name
+
+    orig_key = await media_store.put_blob(active_db, media_id, "original", filename, raw_bytes, mime)
+    variants: Dict[str, Dict[str, Any]] = {
+        "original": {
+            "key": orig_key,
+            "url": f"/api/media/{media_id}?v={sha[:8]}",
+            "width": orig_w,
+            "height": orig_h,
+            "bytes": len(raw_bytes),
+            "mime_type": mime,
+        }
+    }
+
+    # Prefer Pillow server-side variants (offloaded off event loop); otherwise validate & store WebP variants
+    generated = await asyncio.to_thread(build_webp_variants_with_pillow, raw_bytes, orig_w, orig_h)
+    if not generated and pre_variants:
+        for tw, vbytes in pre_variants.items():
+            if not vbytes or tw >= orig_w:
+                continue
+            vmime, vw, vh = inspect_image_bytes(vbytes)
+            generated[f"w{tw}"] = (vbytes, vw, vh, vmime)
+
+    for vkey, (vbytes, vw, vh, vmime) in generated.items():
+        w_num = vkey.lstrip("w")
+        stored_key = await media_store.put_blob(
+            active_db, media_id, vkey, f"{Path(filename).stem}.webp", vbytes, vmime
+        )
+        variants[vkey] = {
+            "key": stored_key,
+            "url": f"/api/media/{media_id}?w={w_num}&v={sha[:8]}",
+            "width": vw,
+            "height": vh,
+            "bytes": len(vbytes),
+            "mime_type": vmime,
+        }
+
+    return {
+        "mime_type": mime,
+        "width": orig_w,
+        "height": orig_h,
+        "bytes": len(raw_bytes),
+        "sha256": sha,
+        "storage_backend": backend,
+        "url": f"/api/media/{media_id}?v={sha[:8]}",
+        "variants": variants,
+    }
+
+
+@api_router.get("/admin/media")
+async def admin_list_media(
+    project_id: Optional[str] = None,
+    unused: bool = False,
+    q: Optional[str] = None,
+    limit: int = 80,
+    offset: int = 0,
+    user: dict = Depends(get_current_user),
+):
+    active_db = get_db()
+    docs = await active_db.media.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=2000)
+
+    # Compute live usage set from projects & blog posts
+    referenced_ids = set()
+    async for proj in active_db.projects.find({}, {"_id": 0}):
+        if proj.get("cover_media_id"):
+            referenced_ids.add(proj["cover_media_id"])
+        mid = extract_media_id(proj.get("cover_image"))
+        if mid:
+            referenced_ids.add(mid)
+        for item in proj.get("gallery_meta") or []:
+            if isinstance(item, dict):
+                m_id = item.get("media_id") or extract_media_id(item.get("src"))
+                if m_id:
+                    referenced_ids.add(m_id)
+        for src in proj.get("gallery") or []:
+            m_id = extract_media_id(src)
+            if m_id:
+                referenced_ids.add(m_id)
+    async for post in active_db.blog_posts.find({}, {"_id": 0}):
+        for field_val in (post.get("cover_image"), post.get("content")):
+            m_id = extract_media_id(str(field_val or ""))
+            if m_id:
+                referenced_ids.add(m_id)
+
+    q_lower = q.strip().lower() if q else ""
+    filtered: List[Dict[str, Any]] = []
+    for doc in docs:
+        if project_id and project_id != "all" and project_id not in (doc.get("project_ids") or []):
+            continue
+        if unused and doc.get("id") in referenced_ids:
+            continue
+        if q_lower:
+            hay = f"{doc.get('filename', '')} {doc.get('alt', '')} {doc.get('caption', '')} {' '.join(doc.get('tags') or [])}".lower()
+            if q_lower not in hay:
+                continue
+        doc["in_use"] = doc.get("id") in referenced_ids
+        filtered.append(doc)
+
+    total = len(filtered)
+    sliced = filtered[max(0, offset) : max(0, offset) + min(max(1, limit), 100)]
+    return {"items": sliced, "total": total}
+
+
+@api_router.post("/admin/media/upload", response_model=MediaAsset)
+async def admin_upload_media(
+    request: Request,
+    file: UploadFile = File(...),
+    alt: str = Form(""),
+    caption: str = Form(""),
+    project_id: Optional[str] = Form(None),
+    tags: str = Form(""),
+    variant_480: Optional[UploadFile] = File(None),
+    variant_960: Optional[UploadFile] = File(None),
+    variant_1600: Optional[UploadFile] = File(None),
+    user: dict = Depends(get_current_user),
+):
+    rate_limiter.check(f"media-up:{get_client_ip(request)}", limit=40, window_seconds=60)
+    active_db = get_db()
+    raw = await read_upload_bounded(file)
+    pre_variants: Dict[int, bytes] = {}
+    for width_key, vfile in ((480, variant_480), (960, variant_960), (1600, variant_1600)):
+        if vfile is not None:
+            vbytes = await read_upload_bounded(vfile)
+            if vbytes:
+                pre_variants[width_key] = vbytes
+
+    media_id = str(uuid.uuid4())
+    clean_name = sanitize_filename(file.filename or "photograph.jpg")
+    stored = await _store_media_binary_and_variants(active_db, media_id, clean_name, raw, pre_variants)
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
+    project_ids = [project_id.strip()] if project_id and project_id.strip() else []
+
+    asset = MediaAsset(
+        id=media_id,
+        filename=clean_name,
+        alt=alt.strip(),
+        caption=caption.strip(),
+        project_ids=project_ids,
+        tags=tag_list,
+        **stored,
+    )
+    await active_db.media.insert_one(asset.model_dump())
+    return asset
+
+
+@api_router.post("/admin/media/bulk")
+async def admin_bulk_upload_media(
+    request: Request,
+    files: List[UploadFile] = File(...),
+    project_id: Optional[str] = Form(None),
+    user: dict = Depends(get_current_user),
+):
+    rate_limiter.check(f"media-bulk:{get_client_ip(request)}", limit=15, window_seconds=60)
+    if len(files) > 20:
+        raise HTTPException(status_code=400, detail="Maximum 20 photographs per bulk upload")
+    active_db = get_db()
+    uploaded: List[Dict[str, Any]] = []
+    errors: List[Dict[str, str]] = []
+    project_ids = [project_id.strip()] if project_id and project_id.strip() else []
+
+    for f in files:
+        clean_name = sanitize_filename(f.filename or "photograph.jpg")
+        try:
+            raw = await read_upload_bounded(f)
+            media_id = str(uuid.uuid4())
+            stored = await _store_media_binary_and_variants(active_db, media_id, clean_name, raw)
+            asset = MediaAsset(
+                id=media_id,
+                filename=clean_name,
+                alt="",
+                caption="",
+                project_ids=project_ids,
+                tags=[],
+                **stored,
+            )
+            doc = asset.model_dump()
+            await active_db.media.insert_one(doc)
+            uploaded.append(doc)
+        except HTTPException as exc:
+            errors.append({"filename": clean_name, "error": str(exc.detail)})
+        except Exception as exc:
+            errors.append({"filename": clean_name, "error": str(exc)})
+
+    return {"uploaded": uploaded, "errors": errors}
+
+
+@api_router.patch("/admin/media/{media_id}", response_model=MediaAsset)
+async def admin_update_media(media_id: str, payload: MediaUpdate, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.media.find_one({"id": media_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Media asset not found")
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    updates["updated_at"] = utc_now_iso()
+    await active_db.media.update_one({"id": media_id}, {"$set": updates})
+    doc.update(updates)
+
+    # Propagate alt/caption updates cleanly to referencing projects
+    if payload.alt is not None or payload.caption is not None:
+        media_prefix = f"/api/media/{media_id}"
+        async for proj in active_db.projects.find({}, {"_id": 0}):
+            changed = False
+            p_updates: Dict[str, Any] = {}
+            if payload.alt is not None and (
+                proj.get("cover_media_id") == media_id or media_prefix in str(proj.get("cover_image") or "")
+            ):
+                p_updates["cover_alt"] = payload.alt
+                changed = True
+            g_meta = list(proj.get("gallery_meta") or [])
+            for item in g_meta:
+                if isinstance(item, dict) and (
+                    item.get("media_id") == media_id or media_prefix in str(item.get("src") or "")
+                ):
+                    if payload.alt is not None:
+                        item["alt"] = payload.alt
+                    if payload.caption is not None:
+                        item["caption"] = payload.caption
+                    changed = True
+            if changed:
+                p_updates["gallery_meta"] = g_meta
+                p_updates["updated_at"] = utc_now_iso()
+                await active_db.projects.update_one({"id": proj["id"]}, {"$set": p_updates})
+
+    return MediaAsset(**doc)
+
+
+@api_router.post("/admin/media/{media_id}/replace", response_model=MediaAsset)
+async def admin_replace_media(
+    request: Request,
+    media_id: str,
+    file: UploadFile = File(...),
+    variant_480: Optional[UploadFile] = File(None),
+    variant_960: Optional[UploadFile] = File(None),
+    variant_1600: Optional[UploadFile] = File(None),
+    user: dict = Depends(get_current_user),
+):
+    rate_limiter.check(f"media-rep:{get_client_ip(request)}", limit=30, window_seconds=60)
+    active_db = get_db()
+    doc = await active_db.media.find_one({"id": media_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Media asset not found")
+
+    old_backend = doc.get("storage_backend", "gridfs")
+    old_variants = doc.get("variants") or {}
+
+    raw = await read_upload_bounded(file)
+    pre_variants: Dict[int, bytes] = {}
+    for width_key, vfile in ((480, variant_480), (960, variant_960), (1600, variant_1600)):
+        if vfile is not None:
+            vbytes = await read_upload_bounded(vfile)
+            if vbytes:
+                pre_variants[width_key] = vbytes
+
+    clean_name = sanitize_filename(file.filename or doc.get("filename") or "photograph.jpg")
+    stored = await _store_media_binary_and_variants(active_db, media_id, clean_name, raw, pre_variants)
+    stored["filename"] = clean_name
+    stored["updated_at"] = utc_now_iso()
+
+    await active_db.media.update_one({"id": media_id}, {"$set": stored})
+
+    # Update referencing projects' gallery_meta URL/dimensions so cache-busted ?v= propagates live
+    new_url = stored["url"]
+    new_w = stored["width"]
+    new_h = stored["height"]
+    media_prefix = f"/api/media/{media_id}"
+    async for proj in active_db.projects.find({}, {"_id": 0}):
+        changed = False
+        p_updates: Dict[str, Any] = {}
+        if proj.get("cover_media_id") == media_id or media_prefix in str(proj.get("cover_image") or ""):
+            p_updates["cover_image"] = new_url
+            p_updates["cover_media_id"] = media_id
+            p_updates["cover_width"] = new_w
+            p_updates["cover_height"] = new_h
+            changed = True
+        g_meta = list(proj.get("gallery_meta") or [])
+        for item in g_meta:
+            if isinstance(item, dict) and (item.get("media_id") == media_id or media_prefix in str(item.get("src") or "")):
+                item["src"] = new_url
+                item["width"] = new_w
+                item["height"] = new_h
+                item["media_id"] = media_id
+                changed = True
+        if changed:
+            p_updates["gallery_meta"] = g_meta
+            p_updates["gallery"] = [it["src"] for it in g_meta]
+            p_updates["updated_at"] = utc_now_iso()
+            await active_db.projects.update_one({"id": proj["id"]}, {"$set": p_updates})
+
+    # Remove superseded blobs after DB references are updated cleanly
+    for v in old_variants.values():
+        if isinstance(v, dict) and v.get("key"):
+            await media_store.delete_blob(active_db, old_backend, v["key"])
+
+    doc.update(stored)
+    return MediaAsset(**doc)
+
+
+@api_router.delete("/admin/media/{media_id}")
+async def admin_delete_media(media_id: str, force: bool = False, user: dict = Depends(get_current_user)):
+    active_db = get_db()
+    doc = await active_db.media.find_one({"id": media_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Media asset not found")
+
+    refs = await find_media_references(active_db, media_id, doc.get("url", ""))
+    if refs and not force:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "This photograph is currently used in live projects or articles.",
+                "references": refs,
+            },
+        )
+
+    backend = doc.get("storage_backend", "gridfs")
+    for variant in (doc.get("variants") or {}).values():
+        if isinstance(variant, dict) and variant.get("key"):
+            await media_store.delete_blob(active_db, backend, variant["key"])
+    await active_db.media.delete_one({"id": media_id})
+    return {"success": True}
+
+
+@api_router.get("/media/{media_id}")
+async def serve_media(
+    media_id: str,
+    request: Request,
+    w: Optional[str] = None,
+    v: Optional[str] = None,
+):
+    active_db = get_db()
+    doc = await active_db.media.find_one({"id": media_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Media not found")
+
+    variants = doc.get("variants") or {}
+    variant_key = "original"
+    if w and w != "original":
+        candidate = f"w{w}"
+        if candidate in variants:
+            variant_key = candidate
+    chosen = variants.get(variant_key) or variants.get("original")
+    if not chosen:
+        raise HTTPException(status_code=404, detail="Media binary missing")
+
+    etag = f'"{doc.get("sha256", media_id)[:16]}-{variant_key}"'
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+
+    data = await media_store.get_blob(active_db, doc.get("storage_backend", "gridfs"), chosen["key"])
+    cache_hdr = "public, max-age=31536000, immutable" if v else "public, max-age=3600, must-revalidate"
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type=chosen.get("mime_type") or doc.get("mime_type") or "application/octet-stream",
+        headers={
+            "ETag": etag,
+            "Cache-Control": cache_hdr,
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'",
+        },
+    )
 
 
 @api_router.get("/stats")
 async def stats(response: Response):
-    response.headers["Cache-Control"] = "public, max-age=600, stale-while-revalidate=1200"
+    active_db = get_db()
+    pub_count = await active_db.projects.count_documents({"status": {"$ne": "draft"}})
+    response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
     return {
-        "projects_completed": 240,
+        "projects_completed": max(240, 238 + pub_count),
         "years_experience": 12,
         "cities": 14,
         "happy_clients": 320,
@@ -425,17 +1502,11 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=[
-        origin.strip()
-        for origin in os.environ.get(
-            "CORS_ORIGINS",
-            "http://localhost:3000,http://localhost:3001,http://localhost:3002,https://next-gen-website-rho.vercel.app",
-        ).split(",")
-        if origin.strip()
-    ],
+    allow_origins=get_allowed_origins(),
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
@@ -456,7 +1527,7 @@ async def seed_admin():
             "password_hash": hash_password(password),
             "name": "NextGen Admin",
             "role": "admin",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": utc_now_iso(),
         })
         logger.info("Seeded admin account")
     elif not verify_password(password, existing.get("password_hash", "")):
@@ -472,11 +1543,16 @@ SEED_PROJECTS = [
         "slug": "shilpa-vijay-residence",
         "title": "Shilpa Vijay's Residence",
         "category": "residence",
+        "status": "published",
+        "sort_order": 10,
         "location": "Nagarbhavi, Bengaluru",
         "year": 2025,
         "area": "3,800 sq ft",
         "duration": "9 months",
         "cover_image": "/assets/projects/shilpa-vijay-residence/01-living-pavilion-staircase.jpg",
+        "cover_width": 1024,
+        "cover_height": 438,
+        "cover_alt": "Shilpa Vijay's Residence, Nagarbhavi — main living pavilion, staircase, and fluted walnut TV wall",
         "gallery": [
             "/assets/projects/shilpa-vijay-residence/02-living-tv-walnut-showcase.jpg",
             "/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg",
@@ -485,6 +1561,15 @@ SEED_PROJECTS = [
             "/assets/projects/shilpa-vijay-residence/06-utility-balcony-wet-kitchen.jpg",
             "/assets/projects/shilpa-vijay-residence/07-balcony-dining-glimpse.jpg",
             "/assets/projects/shilpa-vijay-residence/08-upper-lounge-study-nook.jpg",
+        ],
+        "gallery_meta": [
+            {"src": "/assets/projects/shilpa-vijay-residence/02-living-tv-walnut-showcase.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — fluted walnut and marble media wall with illuminated glass display", "width": 1024, "height": 438, "order": 0},
+            {"src": "/assets/projects/shilpa-vijay-residence/03-living-dining-vista.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — open-plan living and dining perspective with sage fluted niche", "width": 1024, "height": 438, "order": 1},
+            {"src": "/assets/projects/shilpa-vijay-residence/04-foyer-entrance-elevator.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — carved timber main entrance and black marble elevator surround", "width": 1024, "height": 576, "order": 2},
+            {"src": "/assets/projects/shilpa-vijay-residence/05-kitchen-greige-elevation.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — matte greige modular kitchen with marble backsplash and cove lighting", "width": 1024, "height": 475, "order": 3},
+            {"src": "/assets/projects/shilpa-vijay-residence/06-utility-balcony-wet-kitchen.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — utility wet-kitchen balcony with teak open shelving and glass balustrade", "width": 1024, "height": 472, "order": 4},
+            {"src": "/assets/projects/shilpa-vijay-residence/07-balcony-dining-glimpse.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — sunlit utility terrace looking into the formal dining room", "width": 1024, "height": 475, "order": 5},
+            {"src": "/assets/projects/shilpa-vijay-residence/08-upper-lounge-study-nook.jpg", "alt": "Shilpa Vijay's Residence, Nagarbhavi — upper lounge window seat, curved waterfall desk, and backlit shelving", "width": 1024, "height": 475, "order": 6},
         ],
         "overview": "A multi-level family residence in Nagarbhavi, Bengaluru, shaped around fluted walnut joinery, veined marble surfaces, sage fluted niches, and warm architectural cove lighting.",
         "challenge": "Unify an expansive multi-floor layout — complete with a private elevator, open kitchen, utility terrace, and upper study lounge — into one calm, cohesive material language.",
@@ -505,11 +1590,16 @@ SEED_PROJECTS = [
         "slug": "prasad-residence",
         "title": "Prasad's Residence",
         "category": "residence",
+        "status": "published",
+        "sort_order": 20,
         "location": "Tarikere, Chikkamagaluru",
         "year": 2025,
         "area": "3,400 sq ft",
         "duration": "8 months",
         "cover_image": "/assets/projects/prasad-residence/01-living-lounge-fluted-screen.jpg",
+        "cover_width": 2822,
+        "cover_height": 1588,
+        "cover_alt": "Prasad's Residence, Tarikere — main living lounge with brass fluted-glass screen and botanical relief",
         "gallery": [
             "/assets/projects/prasad-residence/02-living-botanical-relief-wall.jpg",
             "/assets/projects/prasad-residence/03-living-travertine-tv-wall.jpg",
@@ -518,6 +1608,15 @@ SEED_PROJECTS = [
             "/assets/projects/prasad-residence/06-dining-walnut-crockery-unit.jpg",
             "/assets/projects/prasad-residence/07-dining-backlit-vanity-console.jpg",
             "/assets/projects/prasad-residence/08-dining-to-living-vista.jpg",
+        ],
+        "gallery_meta": [
+            {"src": "/assets/projects/prasad-residence/02-living-botanical-relief-wall.jpg", "alt": "Prasad's Residence, Tarikere — living room feature wall with gold botanical relief and cognac leather seating", "width": 2822, "height": 1588, "order": 0},
+            {"src": "/assets/projects/prasad-residence/03-living-travertine-tv-wall.jpg", "alt": "Prasad's Residence, Tarikere — fluted oak and travertine media wall with floating stone plinth", "width": 903, "height": 508, "order": 1},
+            {"src": "/assets/projects/prasad-residence/04-brass-fluted-glass-partition.jpg", "alt": "Prasad's Residence, Tarikere — bespoke brass and fluted-glass architectural room divider", "width": 2822, "height": 1588, "order": 2},
+            {"src": "/assets/projects/prasad-residence/05-formal-dining-coffered-ceiling.jpg", "alt": "Prasad's Residence, Tarikere — formal eight-seat dining room beneath a coffered timber ceiling", "width": 903, "height": 508, "order": 3},
+            {"src": "/assets/projects/prasad-residence/06-dining-walnut-crockery-unit.jpg", "alt": "Prasad's Residence, Tarikere — custom walnut crockery and display cabinetry with curved detailing", "width": 2822, "height": 1588, "order": 4},
+            {"src": "/assets/projects/prasad-residence/07-dining-backlit-vanity-console.jpg", "alt": "Prasad's Residence, Tarikere — backlit marble dining vanity console with fluted wall panelling and sconces", "width": 903, "height": 508, "order": 5},
+            {"src": "/assets/projects/prasad-residence/08-dining-to-living-vista.jpg", "alt": "Prasad's Residence, Tarikere — axial vista from the dining table through the fluted glass screen", "width": 2822, "height": 1588, "order": 6},
         ],
         "overview": "A sunlit residence in Tarikere, Chikkamagaluru, defined by a bespoke brass and fluted-glass screen, travertine and oak millwork, botanical wall reliefs, and a coffered timber dining ceiling.",
         "challenge": "Maintain visual openness and daylight across the living and dining volumes while giving each gathering space its own architectural intimacy.",
@@ -599,10 +1698,24 @@ SEED_BLOG = [
 async def seed_data():
     active_db = get_db()
     for p in SEED_PROJECTS:
-        existing = await active_db.projects.find_one({"slug": p["slug"]})
+        existing = await active_db.projects.find_one({"slug": p["slug"]}, {"_id": 0})
         if not existing:
             project = Project(**p)
             await active_db.projects.insert_one(project.model_dump())
+        elif not existing.get("gallery_meta"):
+            await active_db.projects.update_one(
+                {"slug": p["slug"]},
+                {
+                    "$set": {
+                        "status": existing.get("status", "published"),
+                        "sort_order": existing.get("sort_order", p["sort_order"]),
+                        "cover_width": existing.get("cover_width", p.get("cover_width")),
+                        "cover_height": existing.get("cover_height", p.get("cover_height")),
+                        "cover_alt": existing.get("cover_alt", p.get("cover_alt", "")),
+                        "gallery_meta": p["gallery_meta"],
+                    }
+                },
+            )
     for b in SEED_BLOG:
         existing = await active_db.blog_posts.find_one({"slug": b["slug"]})
         if not existing:

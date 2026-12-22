@@ -1,11 +1,9 @@
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 
 /**
- * Per-Project Ordered Photograph Collections
- * ------------------------------------------
- * Each project owns an ordered sequence of verified architectural photographs.
- * - First image (`[0]`): Signature photograph shown on Work selection & full-screen project opener.
- * - Remaining images (`[1..n]`): Uninterrupted vertical gallery sequence on the project page.
+ * Curated offline alt copy for seeded static residences.
+ * Live database updates (`gallery_meta` / `gallery` / `cover_image`) always take
+ * precedence so CMS gallery additions, removals, and reordering reflect immediately.
  */
 export const PROJECT_COLLECTIONS = {
   "shilpa-vijay-residence": [
@@ -79,48 +77,93 @@ export const PROJECT_COLLECTIONS = {
   ],
 };
 
+const SEEDED_ALT_BY_SRC = Object.values(PROJECT_COLLECTIONS)
+  .flat()
+  .reduce((acc, item) => {
+    acc[item.src] = item.alt;
+    return acc;
+  }, {});
+
 function canonicalImageKey(url) {
   if (!url || typeof url !== "string") return "";
   try {
-    const parsed = new URL(url);
-    return `${parsed.hostname}${parsed.pathname}`.replace(/\/+$/, "");
+    const parsed = new URL(url, "https://nextgen.local");
+    return `${parsed.pathname}`.replace(/\/+$/, "");
   } catch {
     return url;
   }
 }
 
 /**
- * Returns the ordered array of photographs `{ src, alt }` for a single project.
- * Prioritizes `PROJECT_COLLECTIONS[project.slug]`, deduplicating any repeated URLs.
+ * Returns the ordered array of photographs `{ src, alt, caption, width, height }`
+ * prioritizing live database `cover_image` + `gallery_meta` / `gallery` so CMS edits
+ * propagate immediately to all public views.
  */
 export function getProjectPhotographs(project) {
   if (!project) return [];
 
-  const configured = PROJECT_COLLECTIONS[project.slug];
-  if (Array.isArray(configured) && configured.length > 0) {
-    return configured;
+  const galleryMeta = Array.isArray(project.gallery_meta)
+    ? [...project.gallery_meta].sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0))
+    : [];
+
+  const rawEntries = [];
+  if (project.cover_image) {
+    rawEntries.push({
+      src: project.cover_image,
+      alt:
+        project.cover_alt ||
+        SEEDED_ALT_BY_SRC[project.cover_image] ||
+        `${project.title} — ${project.location || "Architectural lead photograph"}`,
+      caption: "",
+      width: project.cover_width || undefined,
+      height: project.cover_height || undefined,
+      media_id: project.cover_media_id || null,
+    });
   }
 
-  const rawList = [project.cover_image, ...(project.gallery || [])].filter(Boolean);
+  if (galleryMeta.length > 0) {
+    galleryMeta.forEach((item, idx) => {
+      if (!item?.src) return;
+      rawEntries.push({
+        src: item.src,
+        alt:
+          item.alt ||
+          SEEDED_ALT_BY_SRC[item.src] ||
+          `${project.title} — photograph ${String(idx + 2).padStart(2, "0")}`,
+        caption: item.caption || "",
+        width: item.width || undefined,
+        height: item.height || undefined,
+        media_id: item.media_id || undefined,
+      });
+    });
+  } else if (Array.isArray(project.gallery) && project.gallery.length > 0) {
+    project.gallery.forEach((src, idx) => {
+      if (!src) return;
+      rawEntries.push({
+        src,
+        alt:
+          SEEDED_ALT_BY_SRC[src] ||
+          `${project.title} — architectural photograph ${String(idx + 2).padStart(2, "0")}`,
+      });
+    });
+  } else if (PROJECT_COLLECTIONS[project.slug]) {
+    return PROJECT_COLLECTIONS[project.slug];
+  }
+
   const seen = new Set();
   const photos = [];
-
-  rawList.forEach((src, index) => {
-    const key = canonicalImageKey(src);
+  rawEntries.forEach((entry) => {
+    const key = canonicalImageKey(entry.src);
     if (!key || seen.has(key)) return;
     seen.add(key);
-    photos.push({
-      src,
-      alt: `${project.title} — architectural photograph ${String(index + 1).padStart(2, "0")}`,
-    });
+    photos.push(entry);
   });
 
   return photos;
 }
 
 /**
- * Returns the ordered project list for the Work landing page, each paired with
- * its signature lead photograph (`leadPhoto`), guaranteed unique across projects.
+ * Returns ordered projects for the Work showcase paired with their lead photograph (`leadPhoto`).
  */
 export function getWorkShowcaseProjects(rawProjects = FALLBACK_PROJECTS) {
   const list = Array.isArray(rawProjects) && rawProjects.length > 0 ? rawProjects : FALLBACK_PROJECTS;

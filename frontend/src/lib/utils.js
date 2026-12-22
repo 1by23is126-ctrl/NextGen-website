@@ -1,11 +1,13 @@
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { resolveMediaUrl } from "@/lib/api";
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
 const LOCAL_PROJECT_ASSET_RE = /^(\/assets\/projects\/.+?)\.(jpg|jpeg|png|webp)$/i;
+const CMS_MEDIA_RE = /\/api\/media\/([a-fA-F0-9-]+)/;
 
 /**
  * Verified native dimensions & available high-res masters for local project photography.
@@ -38,23 +40,69 @@ export function getImageStem(url) {
   return match[1].replace(/-(480|960|1600)w$/i, "");
 }
 
-export function getLocalImageMeta(url) {
+export function getLocalImageMeta(url, extraMeta) {
   const stem = getImageStem(url);
-  if (!stem) return null;
-  return LOCAL_IMAGE_META[stem] || null;
+  if (stem && LOCAL_IMAGE_META[stem]) {
+    return LOCAL_IMAGE_META[stem];
+  }
+  if (extraMeta && extraMeta.width && extraMeta.height) {
+    return {
+      w: Number(extraMeta.width),
+      h: Number(extraMeta.height),
+      maxW: Number(extraMeta.width),
+    };
+  }
+  return null;
+}
+
+function appendWidthParam(baseUrl, w) {
+  const resolved = resolveMediaUrl(baseUrl);
+  const sep = resolved.includes("?") ? "&" : "?";
+  return `${resolved}${sep}w=${w}`;
 }
 
 /**
  * Returns truthful responsive AVIF, WebP, and high-res master srcSet strings
- * for local project photography, or null for external URLs.
+ * for local static project photography and dynamic CMS media assets.
  */
-export function getResponsiveImageSets(url) {
+export function getResponsiveImageSets(url, extraMeta) {
+  if (typeof url === "string" && CMS_MEDIA_RE.test(url)) {
+    const origW = extraMeta?.width ? Number(extraMeta.width) : 1600;
+    const origH = extraMeta?.height ? Number(extraMeta.height) : 900;
+    const fullUrl = resolveMediaUrl(url);
+    const isLowRes = origW <= 1024;
+    if (isLowRes) {
+      return {
+        avifSrcSet: null,
+        webpSrcSet: null,
+        fallbackSrcSet: null,
+        fallbackSrc: fullUrl,
+        width: origW,
+        height: origH,
+        isLowRes: true,
+      };
+    }
+    const candidates = [480, 960, 1600].filter((w) => w < origW);
+    const webpSet = [
+      ...candidates.map((w) => `${appendWidthParam(url, w)} ${w}w`),
+      `${fullUrl} ${origW}w`,
+    ].join(", ");
+    return {
+      avifSrcSet: null,
+      webpSrcSet: webpSet,
+      fallbackSrcSet: webpSet,
+      fallbackSrc: fullUrl,
+      width: origW,
+      height: origH,
+      isLowRes: false,
+    };
+  }
+
   const stem = getImageStem(url);
   if (!stem) return null;
   const meta = LOCAL_IMAGE_META[stem];
 
   // Constrained-res originals (<= 1024w): serve the original un-recompressed JPG directly
-  // so no lossy WebP/AVIF re-encoding or lower-res thumbnail softens fine textures.
   if (meta && meta.maxW <= 1024) {
     return {
       avifSrcSet: null,
@@ -67,7 +115,6 @@ export function getResponsiveImageSets(url) {
     };
   }
 
-  // High-res 2822x1588 assets: serve AVIF/WebP up to 1600w and expose 2822w master for Retina/4K
   return {
     avifSrcSet: `${stem}-480w.avif 480w, ${stem}-960w.avif 960w, ${stem}-1600w.avif 1600w`,
     webpSrcSet: `${stem}-480w.webp 480w, ${stem}-960w.webp 960w, ${stem}-1600w.webp 1600w`,
@@ -80,11 +127,15 @@ export function getResponsiveImageSets(url) {
 }
 
 /**
- * Safely appends image optimization parameters to Pexels or Unsplash URLs,
- * and maps local project assets to their appropriate representation.
+ * Safely appends image optimization parameters to Pexels, Unsplash, CMS, or local URLs.
  */
 export function optimizeImageUrl(url, width = 1200, quality = 82) {
   if (!url || typeof url !== "string") return "";
+  if (CMS_MEDIA_RE.test(url)) {
+    if (width <= 520) return appendWidthParam(url, 480);
+    if (width <= 1000) return appendWidthParam(url, 960);
+    return resolveMediaUrl(url);
+  }
   const stem = getImageStem(url);
   if (stem) {
     const meta = LOCAL_IMAGE_META[stem];

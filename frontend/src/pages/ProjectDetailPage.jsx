@@ -28,10 +28,14 @@ function formatCategoryLabel(category) {
  * Native-resolution framing: photographs are never displayed wider than their
  * crisp pixel width (<= 1024w originals stay at their native size).
  */
-function getFraming(src, hiResMax) {
-  const meta = getLocalImageMeta(src);
+function getFraming(photo, hiResMax) {
+  const src = typeof photo === "string" ? photo : photo?.src;
+  const extraMeta = photo && typeof photo === "object" && photo.width && photo.height
+    ? { width: photo.width, height: photo.height }
+    : undefined;
+  const meta = getLocalImageMeta(src, extraMeta);
   if (!meta) {
-    return { maxWidth: hiResMax, aspectRatio: "16 / 9", isConstrained: false, preferMaster: false };
+    return { maxWidth: hiResMax, aspectRatio: "16 / 9", isConstrained: false, preferMaster: false, meta: null };
   }
   const isConstrained = meta.maxW <= 1024;
   return {
@@ -39,12 +43,13 @@ function getFraming(src, hiResMax) {
     aspectRatio: `${meta.w} / ${meta.h}`,
     isConstrained,
     preferMaster: meta.maxW >= 2400,
+    meta,
   };
 }
 
 function Plate({ photo, hiResMax = 1180, eager = false, sizesHint }) {
   const prefersReducedMotion = useReducedMotion();
-  const f = getFraming(photo.src, hiResMax);
+  const f = getFraming(photo, hiResMax);
   return (
     <m.figure
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
@@ -58,6 +63,8 @@ function Plate({ photo, hiResMax = 1180, eager = false, sizesHint }) {
         <ResponsivePicture
           src={photo.src}
           alt={photo.alt}
+          width={f.meta?.w}
+          height={f.meta?.h}
           sizes={sizesHint || `(max-width: ${f.maxWidth}px) 100vw, ${f.maxWidth}px`}
           preferMaster={f.preferMaster}
           className="w-full h-full object-cover"
@@ -75,7 +82,7 @@ function Diptych({ photos }) {
   return (
     <div className="mx-auto w-full max-w-[1024px] grid grid-cols-1 sm:grid-cols-2 gap-10 sm:gap-6">
       {photos.map((photo) => {
-        const f = getFraming(photo.src, 1180);
+        const f = getFraming(photo, 1180);
         return (
           <m.figure
             key={photo.src}
@@ -88,6 +95,8 @@ function Diptych({ photos }) {
               <ResponsivePicture
                 src={photo.src}
                 alt={photo.alt}
+                width={f.meta?.w}
+                height={f.meta?.h}
                 sizes="(max-width: 640px) 100vw, 500px"
                 preferMaster={f.preferMaster}
                 className="w-full h-full object-cover"
@@ -140,6 +149,11 @@ export default function ProjectDetailPage() {
     }
   };
 
+  const isPreview = useMemo(
+    () => new URLSearchParams(location.search).get("preview") === "1",
+    [location.search],
+  );
+
   useEffect(() => {
     let active = true;
     const localMatch = FALLBACK_PROJECTS.find((p) => p.slug === slug) || null;
@@ -147,26 +161,40 @@ export default function ProjectDetailPage() {
     setStatus(localMatch ? "ready" : "loading");
 
     api
-      .get("/projects")
+      .get("/projects", { bypassCache: true })
       .then(({ data }) => {
-        if (!active || !Array.isArray(data) || data.length === 0) return;
+        if (!active || !Array.isArray(data)) return;
         setAll(data);
         const matched = data.find((p) => p.slug === slug);
-        if (matched) {
+        if (matched && !isPreview) {
           setProject(matched);
           setStatus("ready");
-        } else if (!localMatch) {
-          setStatus("not-found");
         }
       })
-      .catch(() => {
-        if (active && !localMatch) setStatus("not-found");
+      .catch(() => {});
+
+    api
+      .get(`/projects/${slug}`, {
+        params: isPreview ? { preview: true } : undefined,
+        bypassCache: true,
+      })
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setProject(data);
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.response?.status === 404 || !localMatch) {
+          setProject(null);
+          setStatus("not-found");
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, isPreview]);
 
   const photographs = useMemo(() => getProjectPhotographs(project), [project]);
 
@@ -255,20 +283,22 @@ export default function ProjectDetailPage() {
           </div>
         )}
 
-        <div className="mt-7 flex justify-center">
-          <button
-            type="button"
-            onClick={scrollToSequence}
-            data-testid="hero-scroll-cue"
-            aria-label="Scroll to project photographs"
-            className="group flex flex-col items-center gap-2 text-[#6E604F] hover:text-[#10100F] transition-colors focus-visible:outline-none"
-          >
-            <svg width="14" height="34" viewBox="0 0 14 34" fill="none" aria-hidden="true">
-              <line x1="7" y1="0" x2="7" y2="32" stroke="currentColor" strokeWidth="1" />
-              <polyline points="2,27 7,32.5 12,27" stroke="currentColor" strokeWidth="1" fill="none" />
-            </svg>
-          </button>
-        </div>
+        {sequence.length > 0 && (
+          <div className="mt-7 flex justify-center">
+            <button
+              type="button"
+              onClick={scrollToSequence}
+              data-testid="hero-scroll-cue"
+              aria-label="Scroll to project photographs"
+              className="group flex flex-col items-center gap-2 text-[#6E604F] hover:text-[#10100F] transition-colors focus-visible:outline-none"
+            >
+              <svg width="14" height="34" viewBox="0 0 14 34" fill="none" aria-hidden="true">
+                <line x1="7" y1="0" x2="7" y2="32" stroke="currentColor" strokeWidth="1" />
+                <polyline points="2,27 7,32.5 12,27" stroke="currentColor" strokeWidth="1" fill="none" />
+              </svg>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* 2. PHOTOGRAPHS: native-size plates with generous, even whitespace */}

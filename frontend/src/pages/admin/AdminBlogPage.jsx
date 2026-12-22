@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Edit3, X } from "lucide-react";
+import { Plus, Trash2, Edit3, X, Layers } from "lucide-react";
 import { toast } from "sonner";
-import { api, formatApiError } from "@/lib/api";
+import { api, formatApiError, resolveMediaUrl } from "@/lib/api";
+import {
+  ADMIN_BTN_DANGER,
+  ADMIN_BTN_GOLD,
+  ADMIN_BTN_OUTLINE,
+  ADMIN_INPUT,
+  ADMIN_LABEL,
+  ADMIN_PLAYFAIR,
+  ADMIN_SURFACE,
+  AdminPageHeader,
+  ConfirmModal,
+  MediaPickerModal,
+} from "@/components/admin/AdminUI";
 
 const EMPTY = {
   title: "",
@@ -30,13 +42,16 @@ export default function AdminBlogPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchPosts = async () => {
     try {
       const { data } = await api.get("/admin/blog").catch(() => api.get("/blog"));
       setPosts(data);
     } catch {
-      toast.error("Could not load posts");
+      toast.error("Could not load journal articles");
     } finally {
       setLoading(false);
     }
@@ -70,68 +85,69 @@ export default function AdminBlogPage() {
       if (editing === "new") {
         const { data } = await api.post("/blog", form);
         setPosts((p) => [data, ...p]);
-        toast.success("Post published");
+        toast.success("Article published");
       } else {
         const { data } = await api.put(`/blog/${editing}`, form);
         setPosts((p) => p.map((x) => (x.id === editing ? data : x)));
-        toast.success("Post updated");
+        toast.success("Article updated");
       }
       close();
     } catch (err) {
-      toast.error(formatApiError(err.response?.data?.detail) || "Could not save");
+      toast.error(formatApiError(err.response?.data?.detail) || "Could not save article");
     }
   };
 
-  const remove = async (id) => {
-    if (!window.confirm("Delete this article?")) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/blog/${id}`);
-      setPosts((p) => p.filter((x) => x.id !== id));
+      await api.delete(`/blog/${deleteTarget.id}`);
+      setPosts((p) => p.filter((x) => x.id !== deleteTarget.id));
       toast.success("Article deleted");
+      setDeleteTarget(null);
     } catch {
-      toast.error("Could not delete");
+      toast.error("Could not delete article");
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
-    <div className="p-6 md:p-8 lg:p-12" data-testid="admin-blog-page">
-      <div className="flex flex-wrap items-baseline justify-between gap-4 mb-10">
-        <div>
-          <div className="ngi-overline mb-2">
-            <span className="ngi-rule" />Journal
-          </div>
-          <h1 className="font-serif text-4xl md:text-5xl font-light text-[#241E18]">Articles</h1>
-        </div>
-        <button
-          type="button"
-          onClick={openNew}
-          data-testid="admin-blog-new"
-          className="ngi-button-primary gap-2"
-        >
-          <Plus size={14} />
-          <span>New article</span>
-        </button>
-      </div>
+    <div className="p-6 md:p-8 lg:p-10" data-testid="admin-blog-page">
+      <AdminPageHeader
+        eyebrow="Editorial Journal"
+        title="Journal Articles"
+        subtitle="Author and publish architectural essays connected to your studio Media Library."
+        actions={
+          <button
+            type="button"
+            onClick={openNew}
+            data-testid="admin-blog-new"
+            className={ADMIN_BTN_GOLD}
+          >
+            <Plus size={14} />
+            <span>New Article</span>
+          </button>
+        }
+      />
 
       {editing && (
         <form
           onSubmit={save}
-          className="bg-white border border-[#D7C7AE] p-6 lg:p-8 mb-10 rounded-[2px]"
+          className={`${ADMIN_SURFACE} p-6 lg:p-8 mb-8`}
           data-testid="admin-blog-form"
         >
-          <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#D7C7AE]">
-            <h2 className="font-serif text-2xl text-[#241E18]">
-              {editing === "new" ? "New article" : "Edit article"}
+          <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#26231F]">
+            <h2 style={ADMIN_PLAYFAIR} className="text-2xl text-[#F5F2EB]">
+              {editing === "new" ? "New Article" : "Edit Article"}
             </h2>
-            <button type="button" onClick={close} aria-label="Close article editor">
+            <button type="button" onClick={close} aria-label="Close article editor" className="text-[#A89F91] hover:text-[#F5F2EB]">
               <X size={18} />
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label htmlFor="blog-form-title" className="ngi-page-label block mb-2">
-                Title
-              </label>
+              <label htmlFor="blog-form-title" className={ADMIN_LABEL}>Title</label>
               <input
                 id="blog-form-title"
                 required
@@ -144,14 +160,12 @@ export default function AdminBlogPage() {
                     slug: !slugTouched && editing === "new" ? slugify(title) : f.slug,
                   }));
                 }}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] px-3 py-2 outline-none font-serif text-lg rounded-[2px]"
+                className={ADMIN_INPUT}
                 data-testid="blog-form-title"
               />
             </div>
             <div>
-              <label htmlFor="blog-form-slug" className="ngi-page-label block mb-2">
-                Slug
-              </label>
+              <label htmlFor="blog-form-slug" className={ADMIN_LABEL}>Slug</label>
               <input
                 id="blog-form-slug"
                 required
@@ -160,26 +174,22 @@ export default function AdminBlogPage() {
                   setSlugTouched(true);
                   setForm({ ...form, slug: e.target.value });
                 }}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] px-3 py-2 outline-none font-serif text-lg rounded-[2px]"
+                className={ADMIN_INPUT}
                 data-testid="blog-form-slug"
               />
             </div>
             <div>
-              <label htmlFor="blog-form-category" className="ngi-page-label block mb-2">
-                Category
-              </label>
+              <label htmlFor="blog-form-category" className={ADMIN_LABEL}>Category</label>
               <input
                 id="blog-form-category"
                 required
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] px-3 py-2 outline-none font-serif text-lg rounded-[2px]"
+                className={ADMIN_INPUT}
               />
             </div>
             <div>
-              <label htmlFor="blog-form-readtime" className="ngi-page-label block mb-2">
-                Read time (min)
-              </label>
+              <label htmlFor="blog-form-readtime" className={ADMIN_LABEL}>Read Time (min)</label>
               <input
                 id="blog-form-readtime"
                 type="number"
@@ -187,37 +197,43 @@ export default function AdminBlogPage() {
                 required
                 value={form.read_time}
                 onChange={(e) => setForm({ ...form, read_time: Number(e.target.value) })}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] px-3 py-2 outline-none font-serif text-lg rounded-[2px]"
+                className={ADMIN_INPUT}
               />
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="blog-form-cover" className="ngi-page-label block mb-2">
-                Cover image URL
-              </label>
-              <input
-                id="blog-form-cover"
-                required
-                type="url"
-                value={form.cover_image}
-                onChange={(e) => setForm({ ...form, cover_image: e.target.value })}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] px-3 py-2 outline-none text-sm rounded-[2px]"
-              />
+              <label htmlFor="blog-form-cover" className={ADMIN_LABEL}>Cover Image</label>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  id="blog-form-cover"
+                  required
+                  value={form.cover_image}
+                  onChange={(e) => setForm({ ...form, cover_image: e.target.value })}
+                  placeholder="/api/media/... or https://..."
+                  className={ADMIN_INPUT}
+                />
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className={`${ADMIN_BTN_OUTLINE} shrink-0`}
+                >
+                  <Layers size={13} />
+                  <span>Media Library</span>
+                </button>
+              </div>
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="blog-form-excerpt" className="ngi-page-label block mb-2">
-                Excerpt
-              </label>
+              <label htmlFor="blog-form-excerpt" className={ADMIN_LABEL}>Excerpt</label>
               <textarea
                 id="blog-form-excerpt"
                 required
                 rows={2}
                 value={form.excerpt}
                 onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] p-3 outline-none text-base resize-none rounded-[2px]"
+                className={ADMIN_INPUT}
               />
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="blog-form-content" className="ngi-page-label block mb-2">
+              <label htmlFor="blog-form-content" className={ADMIN_LABEL}>
                 Content (separate paragraphs with a blank line)
               </label>
               <textarea
@@ -226,7 +242,7 @@ export default function AdminBlogPage() {
                 rows={10}
                 value={form.content}
                 onChange={(e) => setForm({ ...form, content: e.target.value })}
-                className="w-full bg-[#FCFBF8] border border-[#D7C7AE] focus:border-[#7A5415] p-3 outline-none text-base resize-y rounded-[2px]"
+                className={ADMIN_INPUT}
                 data-testid="blog-form-content"
               />
             </div>
@@ -236,76 +252,107 @@ export default function AdminBlogPage() {
                 type="checkbox"
                 checked={!!form.published}
                 onChange={(e) => setForm({ ...form, published: e.target.checked })}
-                className="h-4 w-4 accent-[#7A5415]"
+                className="h-4 w-4 accent-[#C8A46A]"
               />
-              <label htmlFor="blog-form-published" className="ngi-page-label cursor-pointer">
+              <label htmlFor="blog-form-published" className="text-xs uppercase tracking-[0.18em] text-[#F5F2EB] cursor-pointer">
                 Published on live journal
               </label>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 mt-8 pt-6 border-t border-[#D7C7AE]">
-            <button type="submit" data-testid="blog-form-save" className="ngi-button-primary">
-              Save article
+          <div className="flex items-center gap-4 mt-8 pt-6 border-t border-[#26231F]">
+            <button type="submit" data-testid="blog-form-save" className={ADMIN_BTN_GOLD}>
+              Save Article
             </button>
-            <button type="button" onClick={close} className="ngi-button-secondary">
+            <button type="button" onClick={close} className={ADMIN_BTN_OUTLINE}>
               Cancel
             </button>
           </div>
         </form>
       )}
 
-      <div className="border-y border-[#D7C7AE] divide-y divide-[#D7C7AE] bg-white rounded-[2px]">
+      <div className={`${ADMIN_SURFACE} divide-y divide-[#26231F]`}>
         {loading ? (
-          <p className="py-12 text-center text-[#5E4F3D]">Loading articles…</p>
+          <p className="py-12 text-center text-sm text-[#A89F91]">Loading journal articles…</p>
         ) : posts.length === 0 ? (
-          <p className="py-12 text-center text-[#5E4F3D]">No articles yet.</p>
+          <p className="py-12 text-center text-sm text-[#A89F91]">No articles yet.</p>
         ) : (
           posts.map((p) => (
             <div
               key={p.id}
-              className="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center"
+              className="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center hover:bg-[#1B1916]/50 transition-colors"
               data-testid={`blog-row-${p.id}`}
             >
               <div className="md:col-span-1">
-                <div className="w-16 h-16 bg-[#EFE6D6] overflow-hidden rounded-[2px] border border-[#D7C7AE]">
-                  <img src={p.cover_image} alt={p.title} className="w-full h-full object-cover" />
+                <div className="w-16 h-12 bg-[#0C0B0A] overflow-hidden rounded-[2px] border border-[#2E2A24]">
+                  <img
+                    src={resolveMediaUrl(p.cover_image)}
+                    alt={p.title}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               </div>
               <div className="md:col-span-5">
-                <div className="font-serif text-xl text-[#241E18]">{p.title}</div>
-                <div className="text-xs text-[#6E604F] mt-1">
-                  /{p.slug} {!p.published && <span className="ml-2 text-[#7A5415] uppercase font-semibold">Draft</span>}
+                <div style={ADMIN_PLAYFAIR} className="text-xl text-[#F5F2EB]">{p.title}</div>
+                <div className="text-xs text-[#6E6559] mt-1">
+                  /{p.slug}{" "}
+                  {!p.published && (
+                    <span className="ml-2 text-[#E4C991] uppercase font-semibold">Draft</span>
+                  )}
                 </div>
               </div>
-              <div className="md:col-span-2 ngi-page-label">{p.category}</div>
-              <div className="md:col-span-2 text-xs text-[#6E604F]">
+              <div className="md:col-span-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#C8A46A]">
+                {p.category}
+              </div>
+              <div className="md:col-span-2 text-xs text-[#A89F91]">
                 {new Date(p.created_at).toLocaleDateString("en-IN")}
               </div>
-              <div className="md:col-span-2 md:text-right flex items-center md:justify-end gap-4">
+              <div className="md:col-span-2 md:text-right flex items-center md:justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => openEdit(p)}
                   aria-label={`Edit ${p.title}`}
                   data-testid={`blog-edit-${p.id}`}
-                  className="text-[#241E18] hover:text-[#7A5415] p-1"
+                  className={ADMIN_BTN_OUTLINE}
                 >
-                  <Edit3 size={16} />
+                  <Edit3 size={14} />
                 </button>
                 <button
                   type="button"
-                  onClick={() => remove(p.id)}
+                  onClick={() => setDeleteTarget(p)}
                   aria-label={`Delete ${p.title}`}
                   data-testid={`blog-delete-${p.id}`}
-                  className="text-[#6E604F] hover:text-[#7A5415] p-1"
+                  className={ADMIN_BTN_DANGER}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={14} />
                 </button>
               </div>
             </div>
           ))
         )}
       </div>
+
+      <MediaPickerModal
+        open={pickerOpen}
+        multiple={false}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(assets) => {
+          if (assets[0]) {
+            setForm((f) => ({ ...f, cover_image: assets[0].url }));
+          }
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={`Delete article "${deleteTarget?.title}"?`}
+        message="This removes the journal article permanently."
+        confirmLabel="Delete Article"
+        danger
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

@@ -46,7 +46,7 @@ function EditorialProjectFrame({ project, slot, index, basePath }) {
   const frameRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
   const leadSrc = project.leadPhoto?.src || project.cover_image;
-  const meta = getLocalImageMeta(leadSrc);
+  const meta = getLocalImageMeta(leadSrc, project.leadPhoto);
   const isWideConstrained = meta && meta.maxW <= 1024 && meta.w / meta.h >= 2.0;
 
   const { scrollYProgress } = useScroll({
@@ -94,6 +94,8 @@ function EditorialProjectFrame({ project, slot, index, basePath }) {
               <ResponsivePicture
                 src={leadSrc}
                 alt={project.leadPhoto?.alt || project.title}
+                width={meta?.w}
+                height={meta?.h}
                 sizes="(max-width: 768px) 100vw, 85vw"
                 className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                 loading={index < 2 ? "eager" : "lazy"}
@@ -126,14 +128,16 @@ export default function PortfolioPage() {
   const location = useLocation();
   const basePath = location.pathname.startsWith("/work") ? "/work" : "/portfolio";
   const [rawProjects, setRawProjects] = useState(FALLBACK_PROJECTS);
+  const [fromApi, setFromApi] = useState(false);
 
   useEffect(() => {
     let active = true;
     api
-      .get("/projects")
+      .get("/projects", { bypassCache: true })
       .then(({ data }) => {
-        if (active && Array.isArray(data) && data.length > 0) {
+        if (active && Array.isArray(data)) {
           setRawProjects(data);
+          setFromApi(true);
         }
       })
       .catch(() => {});
@@ -143,8 +147,8 @@ export default function PortfolioPage() {
   }, []);
 
   const projects = useMemo(
-    () => getWorkShowcaseProjects(rawProjects),
-    [rawProjects],
+    () => (fromApi && rawProjects.length === 0 ? [] : getWorkShowcaseProjects(rawProjects)),
+    [rawProjects, fromApi],
   );
 
   return (
@@ -160,20 +164,28 @@ export default function PortfolioPage() {
       <h1 className="sr-only">NextGen Interiors — Selected Work</h1>
 
       <section aria-label="Project collection" className="ngi-container">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-y-20 sm:gap-y-28 md:gap-y-44 md:gap-x-10 items-start">
-          {projects.map((project, index) => {
-            const slot = EDITORIAL_SLOTS[index % EDITORIAL_SLOTS.length];
-            return (
-              <EditorialProjectFrame
-                key={project.slug}
-                project={project}
-                slot={slot}
-                index={index}
-                basePath={basePath}
-              />
-            );
-          })}
-        </div>
+        {projects.length === 0 ? (
+          <div className="py-24 text-center border-t border-[#10100F]/12">
+            <p className="font-serif text-2xl font-light text-[#241E18]">
+              Portfolio commissions are currently being curated.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-y-20 sm:gap-y-28 md:gap-y-44 md:gap-x-10 items-start">
+            {projects.map((project, index) => {
+              const slot = EDITORIAL_SLOTS[index % EDITORIAL_SLOTS.length];
+              return (
+                <EditorialProjectFrame
+                  key={project.slug}
+                  project={project}
+                  slot={slot}
+                  index={index}
+                  basePath={basePath}
+                />
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
