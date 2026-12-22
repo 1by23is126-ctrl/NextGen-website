@@ -16,7 +16,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, UploadFile
 
-from db_adapter import decode_gridfs_id, get_gridfs_bucket
+try:
+    from .db_adapter import decode_gridfs_id, get_gridfs_bucket
+except ImportError:
+    from db_adapter import decode_gridfs_id, get_gridfs_bucket
 
 logger = logging.getLogger(__name__)
 

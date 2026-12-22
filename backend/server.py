@@ -27,23 +27,42 @@ from pymongo import UpdateOne
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
-from analytics_utils import (
-    aggregate_dashboard,
-    classify_device,
-    classify_referrer,
-    compute_visitor_hash,
-    is_bot_user_agent,
-)
-from db_adapter import init_database
-from media_utils import (
-    MediaStorage,
-    build_webp_variants_with_pillow,
-    compute_sha256,
-    find_media_references,
-    inspect_image_bytes,
-    read_upload_bounded,
-    sanitize_filename,
-)
+try:
+    from .analytics_utils import (
+        aggregate_dashboard,
+        classify_device,
+        classify_referrer,
+        compute_visitor_hash,
+        is_bot_user_agent,
+    )
+    from .db_adapter import init_database
+    from .media_utils import (
+        MediaStorage,
+        build_webp_variants_with_pillow,
+        compute_sha256,
+        find_media_references,
+        inspect_image_bytes,
+        read_upload_bounded,
+        sanitize_filename,
+    )
+except ImportError:
+    from analytics_utils import (
+        aggregate_dashboard,
+        classify_device,
+        classify_referrer,
+        compute_visitor_hash,
+        is_bot_user_agent,
+    )
+    from db_adapter import init_database
+    from media_utils import (
+        MediaStorage,
+        build_webp_variants_with_pillow,
+        compute_sha256,
+        find_media_references,
+        inspect_image_bytes,
+        read_upload_bounded,
+        sanitize_filename,
+    )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -117,7 +136,7 @@ def get_allowed_origins() -> List[str]:
         origin.strip().rstrip("/")
         for origin in os.environ.get(
             "CORS_ORIGINS",
-            "http://localhost:3000,http://localhost:3001,http://localhost:3002,https://next-gen-website-rho.vercel.app",
+            "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,https://next-gen-website-rho.vercel.app",
         ).split(",")
         if origin.strip()
     ]
