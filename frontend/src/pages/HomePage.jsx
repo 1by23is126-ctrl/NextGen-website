@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, m, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowUpRight, Sun, Moon, ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
-import { getLocalImageMeta, optimizeImageUrl } from "@/lib/utils";
+import { getLocalImageMeta } from "@/lib/utils";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
 import { EASING } from "@/lib/animationConfig";
 import {
@@ -171,18 +171,34 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
 
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [playback, setPlayback] = useState("pending");
 
   const shouldRenderVideo = Boolean(plate.video && !videoFailed);
 
-  const markReady = useCallback(() => {
-    setVideoReady(true);
-    onReadyRef.current?.();
+  const tryPlay = useCallback(() => {
     const vid = videoRef.current;
-    if (vid && isActiveRef.current && vid.paused) {
-      const p = vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+    if (!vid || !isActiveRef.current) return;
+    const p = vid.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => setPlayback("playing")).catch(() => {
+        // Autoplay refused by the browser: show the video's own first frame, paused, and say so.
+        setPlayback("blocked");
+        setVideoReady(true);
+      });
     }
   }, []);
+
+  // The video is revealed only once its first frame is decoded (and presented, where supported).
+  const markReady = useCallback(() => {
+    const vid = videoRef.current;
+    onReadyRef.current?.();
+    if (vid && isActiveRef.current && vid.paused) tryPlay();
+    if (vid && typeof vid.requestVideoFrameCallback === "function" && isActiveRef.current) {
+      vid.requestVideoFrameCallback(() => setVideoReady(true));
+    } else {
+      setVideoReady(true);
+    }
+  }, [tryPlay]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -201,10 +217,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
           // Ignore seek errors before metadata is fully seekable
         }
       }
-      const playPromise = vid.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {});
-      }
+      tryPlay();
       return undefined;
     }
 
@@ -215,7 +228,7 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
     }, HERO_CROSSFADE_S * 1000 + 100);
 
     return () => window.clearTimeout(pauseTimer);
-  }, [isActive, shouldRenderVideo, markReady]);
+  }, [isActive, shouldRenderVideo, markReady, tryPlay]);
 
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
@@ -250,36 +263,40 @@ const HeroMediaPlate = memo(function HeroMediaPlate({
       style={{ zIndex: isActive ? 2 : 1 }}
       className="absolute inset-0 w-full h-full"
     >
-      {/* Poster/backing frame prevents any black flash while the first video frame buffers */}
-      <ResponsivePicture
-        src={plate.src}
-        alt={plate.alt}
-        sizes="(max-width: 1024px) 1400px, 100vw"
-        pictureClassName="absolute inset-0 w-full h-full"
-        className="w-full h-full object-cover"
-        loading="eager"
-        decoding={isActive ? "sync" : "async"}
-        fetchPriority={isActive ? "high" : "auto"}
-      />
-
-      {shouldRenderVideo && (
+      {/* The video itself is the hero visual: no poster and no still image layer.
+          A still is rendered ONLY if the video file genuinely fails to load. */}
+      {shouldRenderVideo ? (
         <video
           ref={videoRef}
           src={plate.video}
-          poster={optimizeImageUrl(plate.src, 1600, 84)}
           aria-label={plate.alt}
+          data-hero-video={plate.slug}
+          data-playback={playback}
           autoPlay={isActive}
           muted
           playsInline
           preload={preloadMode}
           onLoadedData={markReady}
           onCanPlay={markReady}
+          onPlaying={() => {
+            setPlayback("playing");
+            setVideoReady(true);
+          }}
           onError={() => setVideoFailed(true)}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-out ${
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ease-out ${
             videoReady ? "opacity-100" : "opacity-0"
           }`}
+        />
+      ) : (
+        <ResponsivePicture
+          src={plate.src}
+          alt={plate.alt}
+          sizes="(max-width: 1024px) 1400px, 100vw"
+          pictureClassName="absolute inset-0 w-full h-full"
+          className="w-full h-full object-cover"
+          loading="eager"
         />
       )}
     </m.div>

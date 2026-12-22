@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useLocation } from "react-router-dom";
-import { m, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { FALLBACK_PROJECTS } from "@/data/catalog";
@@ -10,237 +10,113 @@ import { EASING } from "@/lib/animationConfig";
 import PageMeta from "@/components/site/PageMeta";
 import ResponsivePicture from "@/components/site/ResponsiveImage";
 
+const PLAYFAIR_STYLE = { fontFamily: '"Playfair Display", Georgia, serif' };
+const LABEL = "text-[10.5px] font-semibold uppercase tracking-[0.24em]";
+
+function formatCategoryLabel(category) {
+  if (!category) return "Residential Architecture";
+  const map = {
+    residence: "Residential Architecture",
+    residential: "Residential Architecture",
+    commercial: "Commercial & Hospitality",
+    hospitality: "Hospitality Architecture",
+  };
+  return map[String(category).toLowerCase()] || category;
+}
+
 /**
- * Returns a natural aspect class and width constraint for each photograph
- * so constrained-resolution images are never stretched past their crisp pixel density.
+ * Native-resolution framing: photographs are never displayed wider than their
+ * crisp pixel width (<= 1024w originals stay at their native size).
  */
-function getPlateFraming(src, defaultAspect = "aspect-[4/3] sm:aspect-[16/10]") {
+function getFraming(src, hiResMax) {
   const meta = getLocalImageMeta(src);
   if (!meta) {
-    return { isConstrained: false, aspectClass: defaultAspect, aspectStyle: undefined, maxWidth: undefined, preferMaster: false };
+    return { maxWidth: hiResMax, aspectRatio: "16 / 9", isConstrained: false, preferMaster: false };
   }
   const isConstrained = meta.maxW <= 1024;
   return {
+    maxWidth: isConstrained ? meta.w : hiResMax,
+    aspectRatio: `${meta.w} / ${meta.h}`,
     isConstrained,
-    aspectClass: isConstrained ? "" : defaultAspect,
-    aspectStyle: isConstrained ? { aspectRatio: `${meta.w} / ${meta.h}` } : undefined,
-    maxWidth: isConstrained ? meta.w : undefined,
     preferMaster: meta.maxW >= 2400,
   };
 }
 
-/**
- * Scroll-responsive expanding architectural photograph.
- */
-function ExpandingGalleryPlate({ photo }) {
-  const ref = useRef(null);
+function Plate({ photo, hiResMax = 1180, eager = false, sizesHint }) {
   const prefersReducedMotion = useReducedMotion();
-  const framing = getPlateFraming(photo.src, "aspect-[4/3] sm:aspect-[16/10] md:aspect-[18/9]");
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "center center"],
-  });
-
-  const scale = useTransform(
-    scrollYProgress,
-    [0, 1],
-    prefersReducedMotion || framing.isConstrained ? [1, 1] : [1.03, 1],
-  );
-
+  const f = getFraming(photo.src, hiResMax);
   return (
-    <section ref={ref} className="w-full py-10 sm:py-14 md:py-20">
-      <div
-        className={framing.isConstrained ? "mx-auto w-full px-6 md:px-10" : "w-full"}
-        style={framing.isConstrained ? { maxWidth: `${framing.maxWidth + 80}px` } : undefined}
-      >
-        <div
-          className={`${framing.aspectClass} w-full overflow-hidden bg-[#DDD5C6]`}
-          style={framing.aspectStyle}
-        >
-          <m.div style={{ scale }} className="w-full h-full">
-            <ResponsivePicture
-              src={photo.src}
-              alt={photo.alt}
-              sizes={framing.isConstrained ? `(max-width: ${framing.maxWidth}px) 100vw, ${framing.maxWidth}px` : "(max-width: 1024px) 1600px, 100vw"}
-              preferMaster={framing.preferMaster}
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          </m.div>
-        </div>
+    <m.figure
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
+      className="mx-auto w-full"
+      style={{ maxWidth: `${f.maxWidth}px` }}
+    >
+      <div className="w-full overflow-hidden bg-[#EFE6D6]" style={{ aspectRatio: f.aspectRatio }}>
+        <ResponsivePicture
+          src={photo.src}
+          alt={photo.alt}
+          sizes={sizesHint || `(max-width: ${f.maxWidth}px) 100vw, ${f.maxWidth}px`}
+          preferMaster={f.preferMaster}
+          className="w-full h-full object-cover"
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : undefined}
+          decoding={eager ? "sync" : "async"}
+        />
       </div>
-    </section>
+    </m.figure>
   );
 }
 
-/**
- * Asymmetric portrait/left-aligned architectural frame surrounded by warm ivory whitespace.
- */
-function AsymmetricPortraitPlate({ photo }) {
-  const ref = useRef(null);
+function Diptych({ photos }) {
   const prefersReducedMotion = useReducedMotion();
-  const framing = getPlateFraming(photo.src, "aspect-[4/3] sm:aspect-[16/10]");
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-
-  const y = useTransform(
-    scrollYProgress,
-    [0, 1],
-    prefersReducedMotion || framing.isConstrained ? [0, 0] : [14, -14],
-  );
-
   return (
-    <section ref={ref} className="ngi-container py-10 sm:py-14 md:py-20">
-      <div className="grid grid-cols-1 md:grid-cols-12">
-        <m.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.06 }}
-          transition={{ duration: 0.72, ease: EASING.ARCHITECTURAL }}
-          className={framing.isConstrained ? "md:col-span-9 md:col-start-2" : "md:col-span-7 md:col-start-2"}
-        >
-          <div
-            className={`${framing.aspectClass} w-full overflow-hidden bg-[#DDD5C6]`}
-            style={
-              framing.isConstrained
-                ? { ...framing.aspectStyle, maxWidth: `${framing.maxWidth}px` }
-                : undefined
-            }
+    <div className="mx-auto w-full max-w-[1024px] grid grid-cols-1 sm:grid-cols-2 gap-10 sm:gap-6">
+      {photos.map((photo) => {
+        const f = getFraming(photo.src, 1180);
+        return (
+          <m.figure
+            key={photo.src}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
           >
-            <m.div
-              style={framing.isConstrained ? undefined : { y, scale: 1.03 }}
-              className="w-full h-full"
-            >
+            <div className="w-full overflow-hidden bg-[#EFE6D6]" style={{ aspectRatio: f.aspectRatio }}>
               <ResponsivePicture
                 src={photo.src}
                 alt={photo.alt}
-                sizes="(max-width: 768px) 100vw, 68vw"
-                preferMaster={framing.preferMaster}
+                sizes="(max-width: 640px) 100vw, 500px"
+                preferMaster={f.preferMaster}
                 className="w-full h-full object-cover"
                 loading="lazy"
               />
-            </m.div>
-          </div>
-        </m.div>
-      </div>
-    </section>
+            </div>
+          </m.figure>
+        );
+      })}
+    </div>
   );
 }
 
-/**
- * Asymmetric offset landscape architectural photograph.
- */
-function AsymmetricLandscapePlate({ photo }) {
-  const ref = useRef(null);
-  const prefersReducedMotion = useReducedMotion();
-  const framing = getPlateFraming(photo.src, "aspect-[4/3] sm:aspect-[16/10]");
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-
-  const y = useTransform(
-    scrollYProgress,
-    [0, 1],
-    prefersReducedMotion || framing.isConstrained ? [0, 0] : [-14, 14],
-  );
-
-  return (
-    <section ref={ref} className="ngi-container py-10 sm:py-14 md:py-20">
-      <div className="grid grid-cols-1 md:grid-cols-12">
-        <m.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.15, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.06 }}
-          transition={{ duration: 0.78, ease: EASING.ARCHITECTURAL }}
-          className={framing.isConstrained ? "md:col-span-9 md:col-start-3" : "md:col-span-8 md:col-start-5"}
-        >
-          <div
-            className={`${framing.aspectClass} w-full overflow-hidden bg-[#DDD5C6]`}
-            style={
-              framing.isConstrained
-                ? { ...framing.aspectStyle, maxWidth: `${framing.maxWidth}px` }
-                : undefined
-            }
-          >
-            <m.div
-              style={framing.isConstrained ? undefined : { y, scale: 1.03 }}
-              className="w-full h-full"
-            >
-              <ResponsivePicture
-                src={photo.src}
-                alt={photo.alt}
-                sizes="(max-width: 768px) 100vw, 68vw"
-                preferMaster={framing.preferMaster}
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-            </m.div>
-          </div>
-        </m.div>
-      </div>
-    </section>
-  );
+/** Pairs two adjacent room studies near the end of the sequence; everything else is a single plate. */
+function buildSequence(photos) {
+  const entries = [];
+  let i = 0;
+  while (i < photos.length) {
+    const remaining = photos.length - i;
+    if (remaining === 3 && i >= 3) {
+      entries.push({ type: "pair", photos: [photos[i], photos[i + 1]] });
+      i += 2;
+    } else {
+      entries.push({ type: "single", photo: photos[i] });
+      i += 1;
+    }
+  }
+  return entries;
 }
-
-/**
- * Full-viewport stillness plate (bounded to natural museum plate when source is <=1024w).
- */
-function FullViewportPlate({ photo }) {
-  const ref = useRef(null);
-  const prefersReducedMotion = useReducedMotion();
-  const framing = getPlateFraming(photo.src, "h-[68svh] sm:h-[82svh] md:h-[94svh]");
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-
-  const scale = useTransform(
-    scrollYProgress,
-    [0, 0.5, 1],
-    prefersReducedMotion || framing.isConstrained ? [1, 1, 1] : [1.04, 1, 1.02],
-  );
-
-  return (
-    <section ref={ref} className="w-full py-10 sm:py-14 md:py-20">
-      <div
-        className={framing.isConstrained ? "mx-auto w-full px-6 md:px-10" : "w-full"}
-        style={framing.isConstrained ? { maxWidth: `${framing.maxWidth + 80}px` } : undefined}
-      >
-        <div
-          className={`${
-            framing.isConstrained ? "" : "h-[68svh] sm:h-[82svh] md:h-[94svh]"
-          } w-full overflow-hidden bg-[#DDD5C6]`}
-          style={framing.aspectStyle}
-        >
-          <m.div style={{ scale }} className="w-full h-full">
-            <ResponsivePicture
-              src={photo.src}
-              alt={photo.alt}
-              sizes={framing.isConstrained ? `(max-width: ${framing.maxWidth}px) 100vw, ${framing.maxWidth}px` : "(max-width: 1024px) 1600px, 100vw"}
-              preferMaster={framing.preferMaster}
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          </m.div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const SEQUENCE_COMPOSITIONS = [
-  ExpandingGalleryPlate,
-  AsymmetricPortraitPlate,
-  AsymmetricLandscapePlate,
-  FullViewportPlate,
-];
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -252,34 +128,13 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState(fallbackMatch);
   const [all, setAll] = useState(FALLBACK_PROJECTS);
   const [status, setStatus] = useState(fallbackMatch ? "ready" : "loading");
-
-  const openerRef = useRef(null);
-  const { scrollYProgress: openerProgress } = useScroll({
-    target: openerRef,
-    offset: ["start start", "end start"],
-  });
-  const openerScale = useTransform(
-    openerProgress,
-    [0, 1],
-    prefersReducedMotion ? [1, 1] : [1, 1.04],
-  );
-  const openerY = useTransform(
-    openerProgress,
-    [0, 1],
-    prefersReducedMotion ? [0, 0] : [0, 40],
-  );
-  const cueOpacity = useTransform(
-    openerProgress,
-    [0, 0.25],
-    prefersReducedMotion ? [1, 1] : [1, 0],
-  );
   const sequenceRef = useRef(null);
 
   const scrollToSequence = () => {
     const el = sequenceRef.current;
     if (!el) return;
     if (window.__ngiLenis) {
-      window.__ngiLenis.scrollTo(el, { duration: 1.0 });
+      window.__ngiLenis.scrollTo(el, { duration: 1.0, offset: -24 });
     } else {
       el.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
     }
@@ -305,9 +160,7 @@ export default function ProjectDetailPage() {
         }
       })
       .catch(() => {
-        if (active && !localMatch) {
-          setStatus("not-found");
-        }
+        if (active && !localMatch) setStatus("not-found");
       });
 
     return () => {
@@ -320,7 +173,7 @@ export default function ProjectDetailPage() {
   if (status === "loading") {
     return (
       <div
-        className="min-h-screen bg-[#E8E2D5] flex items-center justify-center px-6"
+        className="min-h-screen bg-[#FCFBF8] flex items-center justify-center px-6"
         data-testid="project-loading"
       >
         <PageMeta title="Loading Project" />
@@ -332,7 +185,7 @@ export default function ProjectDetailPage() {
   if (status === "not-found" || !project) {
     return (
       <div
-        className="ngi-container pt-40 pb-28 min-h-[75vh] bg-[#E8E2D5]"
+        className="ngi-container pt-40 pb-28 min-h-[75vh] bg-[#FCFBF8]"
         data-testid="project-not-found"
       >
         <PageMeta title="Project Not Found" />
@@ -353,142 +206,183 @@ export default function ProjectDetailPage() {
   }
 
   const openingPhoto = photographs[0];
-  const openerFraming = openingPhoto ? getPlateFraming(openingPhoto.src) : null;
-  const sequencePhotos = photographs.slice(1);
+  const sequence = buildSequence(photographs.slice(1));
   const idx = all.findIndex((p) => p.slug === project.slug);
   const next = all.length > 1 ? all[(idx >= 0 ? idx + 1 : 0) % all.length] : null;
+  const nextCover = next ? next.cover_image || getProjectPhotographs(next)[0]?.src : null;
+  const categoryLabel = formatCategoryLabel(project.category);
+  const hasBrief = Boolean(project.challenge || project.concept);
 
   return (
     <div
       data-testid="project-detail-page"
-      className="bg-[#E8E2D5] text-[#10100F] overflow-x-clip"
+      className="bg-[#FCFBF8] text-[#10100F] overflow-x-clip"
     >
       <PageMeta title={project.title} description={project.overview} />
-      <h1 className="sr-only">{project.title}</h1>
 
-      {/* 1. Architectural Opening Photograph (Zero Overlaid Text; Museum-proportioned when constrained-res) */}
-      {openingPhoto && (
-        <section
-          ref={openerRef}
-          className={`relative w-full overflow-hidden bg-[#10100F] ${
-            openerFraming?.isConstrained
-              ? "min-h-[78svh] md:min-h-[88svh] pt-28 pb-16 flex items-center justify-center"
-              : "h-[100svh] min-h-[540px]"
-          }`}
+      {/* 1. OPENING: title and photograph composed together on the alabaster canvas */}
+      <section
+        data-testid="project-hero"
+        className="ngi-container pt-[112px] sm:pt-[128px] lg:pt-[136px] pb-10 sm:pb-12"
+      >
+        <m.div
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: EASING.ARCHITECTURAL }}
+          className="mx-auto max-w-[640px] text-center"
         >
-          {openerFraming?.isConstrained ? (
-            <m.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.35, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, ease: EASING.ARCHITECTURAL }}
-              className="mx-auto w-full px-6 md:px-10"
-              style={{ maxWidth: `${openerFraming.maxWidth + 80}px` }}
-            >
-              <div
-                className="w-full overflow-hidden border border-[#8C713B]/30 bg-[#171513]"
-                style={openerFraming.aspectStyle}
-              >
-                <ResponsivePicture
-                  src={openingPhoto.src}
-                  alt={openingPhoto.alt}
-                  sizes={`(max-width: ${openerFraming.maxWidth}px) 100vw, ${openerFraming.maxWidth}px`}
-                  className="w-full h-full object-cover"
-                  fetchPriority="high"
-                  decoding="sync"
-                  loading="eager"
-                />
-              </div>
-            </m.div>
-          ) : (
-            <m.div
-              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0.35 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.9, ease: EASING.ARCHITECTURAL }}
-              className="absolute inset-0"
-            >
-              <m.div
-                style={{ scale: openerScale, y: openerY }}
-                initial={prefersReducedMotion ? { scale: 1 } : { scale: 1.03 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 1.2, ease: EASING.ARCHITECTURAL }}
-                className="w-full h-full"
-              >
-                <ResponsivePicture
-                  src={openingPhoto.src}
-                  alt={openingPhoto.alt}
-                  sizes="(max-width: 1024px) 1600px, 100vw"
-                  preferMaster={openerFraming?.preferMaster}
-                  className="w-full h-full object-cover"
-                  fetchPriority="high"
-                  decoding="sync"
-                  loading="eager"
-                />
-              </m.div>
-            </m.div>
-          )}
-
-          {/* Subtle top-edge scrim strictly for transparent navbar legibility at y=0 */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#10100F]/45 to-transparent" />
-
-          {/* Minimal text-free downward scroll indicator */}
-          <m.div
-            style={{ opacity: cueOpacity }}
-            className="pointer-events-none absolute bottom-5 inset-x-0 z-10 flex justify-center"
+          <div className={`${LABEL} text-[#735929]`}>
+            {categoryLabel}
+            {project.location ? <span> &middot; {project.location}</span> : null}
+          </div>
+          <h1
+            data-testid="project-hero-title"
+            style={PLAYFAIR_STYLE}
+            className="mt-4 text-[2.15rem] sm:text-[2.75rem] lg:text-[3.1rem] font-normal tracking-[-0.02em] leading-[1.08] text-[#10100F]"
           >
-            <button
-              type="button"
-              onClick={scrollToSequence}
-              aria-label="Scroll to project photographs"
-              className="pointer-events-auto w-11 h-11 flex items-center justify-center text-[#FCFBF8]/85 hover:text-[#E4C991] transition-colors duration-300 focus-visible:outline-none"
-            >
-              <svg width="14" height="26" viewBox="0 0 14 26" fill="none" aria-hidden="true">
-                <line x1="7" y1="0" x2="7" y2="24" stroke="currentColor" strokeWidth="1" />
-                <polyline points="2,19 7,24.5 12,19" stroke="currentColor" strokeWidth="1" fill="none" />
-              </svg>
-            </button>
-          </m.div>
-        </section>
-      )}
+            {project.title}
+          </h1>
+          {project.overview && (
+            <p className="mt-4 text-[14.5px] sm:text-[15px] leading-[1.7] text-[#5E4F3D]">
+              {project.overview}
+            </p>
+          )}
+        </m.div>
 
-      {/* 2. Uninterrupted Image-Only Scrolling Sequence */}
-      <div ref={sequenceRef} className="pt-8 sm:pt-14 md:pt-20 pb-8 md:pb-16">
-        {sequencePhotos.map((photo, index) => {
-          const PlateComponent =
-            SEQUENCE_COMPOSITIONS[index % SEQUENCE_COMPOSITIONS.length];
-          return <PlateComponent key={`${photo.src}-${index}`} photo={photo} />;
-        })}
+        {openingPhoto && (
+          <div className="mt-9 sm:mt-10">
+            <Plate photo={openingPhoto} hiResMax={960} eager />
+          </div>
+        )}
+
+        <div className="mt-7 flex justify-center">
+          <button
+            type="button"
+            onClick={scrollToSequence}
+            data-testid="hero-scroll-cue"
+            aria-label="Scroll to project photographs"
+            className="group flex flex-col items-center gap-2 text-[#6E604F] hover:text-[#10100F] transition-colors focus-visible:outline-none"
+          >
+            <svg width="14" height="34" viewBox="0 0 14 34" fill="none" aria-hidden="true">
+              <line x1="7" y1="0" x2="7" y2="32" stroke="currentColor" strokeWidth="1" />
+              <polyline points="2,27 7,32.5 12,27" stroke="currentColor" strokeWidth="1" fill="none" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      {/* 2. PHOTOGRAPHS: native-size plates with generous, even whitespace */}
+      <div ref={sequenceRef} className="ngi-container pt-8 sm:pt-14 pb-10 space-y-16 sm:space-y-24 lg:space-y-28">
+        {sequence.map((entry, i) =>
+          entry.type === "pair" ? (
+            <Diptych key={`pair-${i}`} photos={entry.photos} />
+          ) : (
+            <Plate key={`${entry.photo.src}-${i}`} photo={entry.photo} />
+          ),
+        )}
       </div>
 
-      {/* 3. Minimal Architectural Return & Next Project Handoff */}
+      {/* 3. PROJECT NOTES: brief, approach and homeowner reflection */}
+      {(hasBrief || project.testimonial_quote) && (
+      <section
+        data-testid="project-dossier"
+        className="ngi-container pt-24 sm:pt-32 pb-24 sm:pb-32"
+      >
+        {hasBrief && (
+          <div className="mx-auto max-w-[760px] grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14 text-left">
+            {project.challenge && (
+              <div>
+                <div className={`${LABEL} text-[#735929] mb-3`}>The Brief</div>
+                <p className="text-[14.5px] leading-[1.8] text-[#4C3F30]">{project.challenge}</p>
+              </div>
+            )}
+            {project.concept && (
+              <div>
+                <div className={`${LABEL} text-[#735929] mb-3`}>The Approach</div>
+                <p className="text-[14.5px] leading-[1.8] text-[#4C3F30]">{project.concept}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {project.testimonial_quote && (
+          <blockquote
+            className={`mx-auto max-w-[680px] text-center ${hasBrief ? "mt-20 sm:mt-24" : ""}`}
+          >
+            <p
+              style={PLAYFAIR_STYLE}
+              className="text-[1.25rem] sm:text-[1.5rem] italic font-normal leading-[1.5] text-[#241E18]"
+            >
+              &ldquo;{project.testimonial_quote}&rdquo;
+            </p>
+            {project.testimonial_author && (
+              <footer className={`mt-5 ${LABEL} text-[#6E604F]`}>{project.testimonial_author}</footer>
+            )}
+          </blockquote>
+        )}
+      </section>
+      )}
+
+      {/* 4. NEXT PROJECT + RETURN */}
       <nav
         aria-label="Project gallery navigation"
         data-testid="project-next-nav"
-        className="ngi-container py-16 md:py-24 border-t border-[#10100F]/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6"
+        className="border-t border-[#10100F]/12 pt-14 sm:pt-16 pb-14 sm:pb-20"
       >
-        <Link
-          to={basePath}
-          data-testid="back-to-work-link"
-          className="group inline-flex items-center gap-3 py-3 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#10100F] hover:text-[#735929] transition-colors"
-        >
-          <ArrowLeft
-            size={14}
-            className="text-[#8C713B] transition-transform duration-300 group-hover:-translate-x-1"
-          />
-          <span>Back to Work</span>
-        </Link>
+        <div className="ngi-container">
+          {next && next.slug !== project.slug && nextCover && (
+            <Link
+              to={`${basePath}/${next.slug}`}
+              data-testid="next-project-link"
+              aria-label={`Next project: ${next.title}`}
+              className="group block mx-auto max-w-[520px] focus-visible:outline-none"
+            >
+              <div className={`${LABEL} text-center text-[#6E604F] mb-5`}>Next Project</div>
+              <div className="relative overflow-hidden aspect-[16/9] bg-[#EFE6D6]">
+                <ResponsivePicture
+                  src={nextCover}
+                  alt={next.title}
+                  sizes="(max-width: 560px) 100vw, 520px"
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]"
+                  loading="lazy"
+                />
+                <div className="absolute inset-0 bg-[#8D847C]/0 group-hover:bg-[#8D847C]/35 transition-colors duration-300" />
+              </div>
+              <div className="mt-5 flex items-center justify-center gap-3 text-center">
+                <span
+                  style={PLAYFAIR_STYLE}
+                  className="text-[1.35rem] sm:text-[1.6rem] tracking-[-0.01em] text-[#10100F]"
+                >
+                  {next.title}
+                </span>
+                <ArrowRight
+                  size={15}
+                  className="text-[#8C713B] transition-transform duration-300 group-hover:translate-x-1"
+                />
+              </div>
+            </Link>
+          )}
 
-        {next && next.slug !== project.slug && (
-          <Link
-            to={`${basePath}/${next.slug}`}
-            className="group inline-flex items-center gap-3 py-3 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#735929] hover:text-[#10100F] transition-colors"
-          >
-            <span>Next — {next.title}</span>
-            <ArrowRight
-              size={14}
-              className="text-[#8C713B] transition-transform duration-300 group-hover:translate-x-1"
-            />
-          </Link>
-        )}
+          <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-10">
+            <Link
+              to={basePath}
+              data-testid="back-to-work-link"
+              className="group inline-flex items-center gap-3 py-2.5 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#10100F] hover:text-[#735929] transition-colors"
+            >
+              <ArrowLeft
+                size={14}
+                className="text-[#8C713B] transition-transform duration-300 group-hover:-translate-x-1"
+              />
+              <span>All Work</span>
+            </Link>
+            <Link
+              to="/consultation"
+              className="inline-flex items-center py-2.5 min-h-[44px] text-[11px] font-semibold uppercase tracking-[0.24em] text-[#6E604F] hover:text-[#10100F] transition-colors"
+            >
+              Begin a Project
+            </Link>
+          </div>
+        </div>
       </nav>
     </div>
   );

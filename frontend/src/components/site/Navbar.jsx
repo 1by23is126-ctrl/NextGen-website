@@ -58,7 +58,8 @@ const Navbar = memo(function Navbar() {
     (pathname.startsWith("/portfolio/") && pathname !== "/portfolio/") ||
     (pathname.startsWith("/work/") && pathname !== "/work/");
   const isWorkLanding = pathname === "/portfolio" || pathname === "/work";
-  const overDarkHero = !scrolled && !open && isProjectGallery;
+  // Project pages now open on the light alabaster canvas, so the header keeps dark ink.
+  const overDarkHero = false;
 
   const navText = overDarkHero ? "text-white" : "text-[#241E18]";
   const mutedNavText = overDarkHero
