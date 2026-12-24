@@ -21,9 +21,11 @@ from urllib.parse import urlparse
 import bcrypt
 import jwt
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from pymongo import UpdateOne
+from pymongo.errors import PyMongoError
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
@@ -131,15 +133,37 @@ def get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "0.0.0.0"
 
 
+PRODUCTION_CORS_ORIGINS = (
+    "https://next-gen-website-rho.vercel.app",
+)
+
+
 def get_allowed_origins() -> List[str]:
-    return [
+    env_origins = [
         origin.strip().rstrip("/")
         for origin in os.environ.get(
             "CORS_ORIGINS",
             "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,https://next-gen-website-rho.vercel.app",
         ).split(",")
-        if origin.strip()
+        if origin.strip() and origin.strip() != "*"
     ]
+    merged: List[str] = []
+    for origin in [*env_origins, *PRODUCTION_CORS_ORIGINS]:
+        clean = origin.strip().rstrip("/")
+        if clean and clean not in merged:
+            merged.append(clean)
+    return merged
+
+
+def cors_headers_for_request(request: Request) -> Dict[str, str]:
+    origin = (request.headers.get("Origin") or "").strip().rstrip("/")
+    if origin and origin in set(get_allowed_origins()):
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
+    return {}
 
 
 def verify_cookie_csrf(request: Request) -> None:
@@ -566,9 +590,26 @@ async def sync_media_project_links(active_db: Any, project_id: str, project_doc:
         await active_db.media.update_one({"id": mid}, {"$addToSet": {"project_ids": project_id}})
 
 
+_startup_seeded = False
+_seed_lock = asyncio.Lock()
+
+
+async def ensure_seeded_on_demand() -> None:
+    global _startup_seeded
+    if _startup_seeded or db is None:
+        return
+    async with _seed_lock:
+        if _startup_seeded or db is None:
+            return
+        await seed_admin()
+        await seed_data()
+        _startup_seeded = True
+
+
 # ---------- App ----------
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
+    global _startup_seeded
     try:
         get_jwt_secret()
     except RuntimeError as exc:
@@ -586,6 +627,7 @@ async def lifespan(app_instance: FastAPI):
             await db.analytics_events.create_index([("event_type", 1), ("timestamp", -1)])
             await seed_admin()
             await seed_data()
+            _startup_seeded = True
             logger.info("Startup complete (storage=%s, sqlite=%s)", media_store.backend_name, getattr(db, "is_sqlite", False))
         except Exception as exc:
             logger.warning("Database startup tasks skipped: %s", exc)
@@ -598,6 +640,32 @@ async def lifespan(app_instance: FastAPI):
 
 app = FastAPI(title="NextGen Interiors API", lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_with_cors(request: Request, exc: HTTPException):
+    headers = {**(exc.headers or {}), **cors_headers_for_request(request)}
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=headers)
+
+
+@app.exception_handler(PyMongoError)
+async def pymongo_exception_handler(request: Request, exc: PyMongoError):
+    logger.error("MongoDB operation failed on %s: %s", request.url.path, type(exc).__name__)
+    return JSONResponse(
+        status_code=503,
+        content={"detail": f"Database temporarily unavailable: {type(exc).__name__}"},
+        headers=cors_headers_for_request(request),
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s", request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+        headers=cors_headers_for_request(request),
+    )
 
 
 @api_router.get("/")
@@ -628,6 +696,7 @@ async def health():
 async def login(data: LoginInput, request: Request, response: Response):
     rate_limiter.check(f"login:{get_client_ip(request)}", limit=15, window_seconds=60)
     active_db = get_db()
+    await ensure_seeded_on_demand()
     email = data.email.lower().strip()
     user = await active_db.users.find_one({"email": email})
     if not user or not verify_password(data.password, user.get("password_hash", "")):
@@ -912,6 +981,7 @@ async def admin_list_blog(user: dict = Depends(get_current_user)):
 @api_router.get("/blog", response_model=List[BlogPost])
 async def list_blog(response: Response, category: Optional[str] = None, limit: int = 50, offset: int = 0):
     active_db = get_db()
+    await ensure_seeded_on_demand()
     query: Dict[str, Any] = {"published": True}
     if category and category != "all":
         query["category"] = category
@@ -923,6 +993,7 @@ async def list_blog(response: Response, category: Optional[str] = None, limit: i
 @api_router.get("/blog/{slug}", response_model=BlogPost)
 async def get_blog(slug: str, response: Response):
     active_db = get_db()
+    await ensure_seeded_on_demand()
     doc = await active_db.blog_posts.find_one({"slug": slug, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
@@ -976,6 +1047,7 @@ async def list_projects(
     offset: int = 0,
 ):
     active_db = get_db()
+    await ensure_seeded_on_demand()
     query: Dict[str, Any] = {"status": {"$ne": "draft"}}
     if category and category != "all":
         query["category"] = category
@@ -1000,6 +1072,7 @@ async def get_project(
     preview: bool = False,
 ):
     active_db = get_db()
+    await ensure_seeded_on_demand()
     doc = await active_db.projects.find_one({"slug": slug}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -1508,26 +1581,71 @@ async def stats(response: Response):
     }
 
 
+class SecurityHeadersAndErrorMiddleware:
+    """Pure ASGI middleware applying security headers and converting unhandled errors inside CORSMiddleware."""
+
+    SECURITY_HEADERS = (
+        ("X-Content-Type-Options", "nosniff"),
+        ("X-Frame-Options", "DENY"),
+        ("Referrer-Policy", "strict-origin-when-cross-origin"),
+        ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+    )
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        response_started = False
+
+        async def send_with_headers(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+                hdrs = MutableHeaders(scope=message)
+                for k, v in self.SECURITY_HEADERS:
+                    hdrs.setdefault(k, v)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_headers)
+        except Exception as exc:
+            if response_started:
+                raise
+            request = Request(scope, receive=receive)
+            headers = {
+                **{k: v for k, v in self.SECURITY_HEADERS},
+                **cors_headers_for_request(request),
+            }
+            if isinstance(exc, PyMongoError):
+                logger.error("MongoDB middleware catch on %s: %s", scope.get("path"), type(exc).__name__)
+                res = JSONResponse(
+                    status_code=503,
+                    content={"detail": f"Database temporarily unavailable: {type(exc).__name__}"},
+                    headers=headers,
+                )
+            else:
+                logger.exception("Unhandled error on %s", scope.get("path"))
+                res = JSONResponse(
+                    status_code=500,
+                    content={"detail": "Internal server error"},
+                    headers=headers,
+                )
+            await res(scope, receive, send)
+
+
 app.include_router(api_router)
 app.add_middleware(GZipMiddleware, minimum_size=500)
-
-
-@app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    return response
-
-
+app.add_middleware(SecurityHeadersAndErrorMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=get_allowed_origins(),
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
